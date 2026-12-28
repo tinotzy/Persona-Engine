@@ -62,6 +62,7 @@ import {recognizeOpening} from './opening.mjs';
   let editorPiece = 'P';
   let editorFrom = -1;
   let openingData = {};
+  let insightFen = null, insightCache = null;
   let reviewResults = [];
   let arrowFen = null;
   fetch('./openings.json').then(r => {if (!r.ok) throw Error('Opening database unavailable'); return r.json();})
@@ -148,7 +149,9 @@ import {recognizeOpening} from './opening.mjs';
     if(editor) { document.getElementById('opening').textContent='Editor posisi · belum diterapkan'; return; }
     const match = recognizeOpening(game.getFEN(),openingData);
     document.getElementById('opening').textContent = match ? `${match.eco} · ${match.name}` : 'Unknown Opening';
-    const info = boardInsights(game.getFEN());
+    const fen = game.getFEN();
+    if (fen !== insightFen) { insightCache=boardInsights(fen); insightFen=fen; }
+    const info = insightCache;
     const attacked = info.attacked.map(p=>`${p.color==='w'?'W':'B'}${p.piece.toUpperCase()} ${p.square}${p.defended?' (terlindungi)':' (tanpa pelindung)'}`);
     const endgameEl=document.getElementById('endgame');
     endgameEl.hidden=!info.phase.startsWith('endgame');
@@ -167,6 +170,7 @@ import {recognizeOpening} from './opening.mjs';
     boardEl.innerHTML = '';
     const checkKingSq = !editor && game.inCheck() ? game.findKing(game.turn) : -1;
     const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    const position = editor ? editor.board.map(editorPieceCode) : game.board;
 
     for (let vr = 0; vr < 8; vr++) {
       for (let vc = 0; vc < 8; vc++) {
@@ -197,7 +201,7 @@ import {recognizeOpening} from './opening.mjs';
           sqEl.appendChild(fileLbl);
         }
 
-        const p = editor ? editorPieceCode(editor.board[idx]) : game.board[idx];
+        const p = position[idx];
         if (p !== 0) {
           sqEl.insertAdjacentHTML('beforeend', pieceSVG(p));
         }
