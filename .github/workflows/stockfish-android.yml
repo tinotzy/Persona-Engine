@@ -49,6 +49,10 @@ jobs:
         with:
           name: persona-engine-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: persona-engine-debug-test-apk
+          path: app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 
   emulator-smoke:
     if: github.event_name == 'workflow_dispatch'
@@ -65,12 +69,10 @@ jobs:
         with:
           name: persona-engine-debug-apk
           path: apk
-      - name: Install test SDK components
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-34' 'build-tools;34.0.0'
-      - name: Compile instrumentation APK
-        run: ./gradlew --no-daemon assembleDebugAndroidTest
+      - uses: actions/download-artifact@v4
+        with:
+          name: persona-engine-debug-test-apk
+          path: test-apk
       - name: Enable KVM for emulator runner
         run: |
           if test -e /dev/kvm; then sudo chmod 666 /dev/kvm; ls -l /dev/kvm; fi

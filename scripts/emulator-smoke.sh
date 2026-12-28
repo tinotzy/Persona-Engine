@@ -12,7 +12,7 @@ step() {
   tail -5 /tmp/persona-step.log
 }
 step 'App install' adb install apk/app-debug.apk
-step 'Test APK install' adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+step 'Test APK install' adb install test-apk/app-debug-androidTest.apk
 step 'Overlay permission' adb shell appops set com.minichess.floating SYSTEM_ALERT_WINDOW allow
 adb shell am instrument -w -r com.minichess.floating.test/androidx.test.runner.AndroidJUnitRunner > /tmp/persona-instrument.log 2>&1 || true
 cat /tmp/persona-instrument.log

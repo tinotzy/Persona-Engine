@@ -101,3 +101,10 @@ as a separate `sh -c` command, so a multi-line `if` block caused a shell
 syntax error (exit 2). The ADB checks now live in the single invoked
 `scripts/emulator-smoke.sh`; the next manual run will distinguish installation
 failures from test failures in Actions annotations.
+
+A third manual run (`52377994846`) reached ADB: the app and test APK installed,
+and overlay permission was granted. Instrumentation was then rejected by
+Android because the test APK had been built in a **different CI job** and thus
+used a different debug signing key. The workflow now uploads both APKs built in
+the same job and installs that matching pair on the emulator. These failures
+must not be described as successful engine/overlay runtime tests.
