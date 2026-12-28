@@ -1,5 +1,9 @@
 import {WHITE, BLACK, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING, sqToAlgebraic, ChessGame} from './rules.mjs';
 import {classify, wdl} from './analysis.mjs';
+import {PositionEditor, validatePosition} from './position-editor.mjs';
+import {candidateArrows} from './arrows.mjs';
+import {boardInsights} from './insights.mjs';
+import {recognizeOpening} from './opening.mjs';
 (function () {
   'use strict';
 
@@ -54,6 +58,15 @@ import {classify, wdl} from './analysis.mjs';
   let sanHistory = [];
   let thinking = false;
   let pendingPromo = null;
+  let editor = null;
+  let editorPiece = 'P';
+  let editorFrom = -1;
+  let openingData = {};
+  let reviewResults = [];
+  let arrowFen = null;
+  fetch('./openings.json').then(r => {if (!r.ok) throw Error('Opening database unavailable'); return r.json();})
+    .then(data => {openingData = data; renderContext();})
+    .catch(() => { document.getElementById('opening').textContent = 'Unknown Opening (database unavailable)'; });
 
   function isHumanTurn() {
     const mode = modeEl.value;
@@ -105,9 +118,54 @@ import {classify, wdl} from './analysis.mjs';
     evalLabelEl.classList.toggle('bottom', whiteCp > 0);
   }
 
+  const charPiece = {p:PAWN,n:KNIGHT,b:BISHOP,r:ROOK,q:QUEEN,k:KING};
+  function editorPieceCode(ch) { return ch ? (ch === ch.toUpperCase() ? 1 : -1)*charPiece[ch.toLowerCase()] : 0; }
+  function renderArrows() {
+    boardEl.querySelector('.board-arrows')?.remove();
+    if (editor || !document.getElementById('show-arrows').checked || arrowFen !== game.getFEN()) return;
+    const arrows = candidateArrows(stockfishLines, game.getFEN(), flipped);
+    if (!arrows.length) return;
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns,'svg');
+    svg.setAttribute('class','board-arrows'); svg.setAttribute('viewBox','0 0 800 800');
+    svg.setAttribute('aria-label',`Panah Stockfish: ${arrows.map(a=>a.uci).join(', ')}`);
+    for (const a of arrows) {
+      const dx=a.to.x-a.from.x, dy=a.to.y-a.from.y, len=Math.hypot(dx,dy);
+      if(!len) continue;
+      const ux=dx/len,uy=dy/len;
+      const endX=a.to.x-ux*20,endY=a.to.y-uy*20;
+      const line=document.createElementNS(ns,'line');
+      for(const [k,v] of Object.entries({x1:a.from.x,y1:a.from.y,x2:endX-ux*11,y2:endY-uy*11,stroke:a.color,'stroke-width':'13','stroke-linecap':'round',opacity:'.85'})) line.setAttribute(k,String(v));
+      const tip=document.createElementNS(ns,'polygon');
+      const baseX=endX-ux*28,baseY=endY-uy*28;
+      tip.setAttribute('points',`${endX},${endY} ${baseX-uy*15},${baseY+ux*15} ${baseX+uy*15},${baseY-ux*15}`);
+      tip.setAttribute('fill',a.color); tip.setAttribute('opacity','.85');
+      svg.append(line,tip);
+    }
+    boardEl.appendChild(svg);
+  }
+  function renderContext() {
+    if(editor) { document.getElementById('opening').textContent='Editor posisi · belum diterapkan'; return; }
+    const match = recognizeOpening(game.getFEN(),openingData);
+    document.getElementById('opening').textContent = match ? `${match.eco} · ${match.name}` : 'Unknown Opening';
+    const info = boardInsights(game.getFEN());
+    const attacked = info.attacked.map(p=>`${p.color==='w'?'W':'B'}${p.piece.toUpperCase()} ${p.square}${p.defended?' (terlindungi)':' (tanpa pelindung)'}`);
+    const endgameEl=document.getElementById('endgame');
+    endgameEl.hidden=!info.phase.startsWith('endgame');
+    if(!endgameEl.hidden) endgameEl.textContent=`Endgame (perkiraan fase dari materi): P/H ${info.material.w}/${info.material.b}; jarak raja ke pusat ${info.kingCenterDistance.w}/${info.kingCenterDistance.b}; pion di rank promosi terdekat ${[...info.pawnPush.w,...info.pawnPush.b].join(', ')||'tidak ada'}. Evaluasi menang/remis/kalah menunggu engine.`;
+    document.getElementById('insights').textContent =
+      `Materi P/H: ${info.material.w}/${info.material.b} (P=1 N/B=3 R=5 Q=9). `+
+      `Bidak diserang: ${attacked.length ? attacked.join(', ') : 'tidak ada'}. `+
+      `Bidak tanpa pelindung: ${info.undefended.map(p=>p.square).join(', ') || 'tidak ada'} (belum tentu ancaman). `+
+      `Langkah legal yang memberi skak: ${info.checks}; skakmat langsung: ${info.mates}. `+
+      `Pion di rank 7/2: ${[...info.pawnPush.w,...info.pawnPush.b].join(', ') || 'tidak ada'}. `+
+      `Fase: ${info.phase}. Ini fakta papan, bukan prediksi menang dari engine.`;
+  }
+  document.getElementById('show-arrows').addEventListener('change',renderArrows);
+
   function renderBoard() {
     boardEl.innerHTML = '';
-    const checkKingSq = game.inCheck() ? game.findKing(game.turn) : -1;
+    const checkKingSq = !editor && game.inCheck() ? game.findKing(game.turn) : -1;
     const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 
     for (let vr = 0; vr < 8; vr++) {
@@ -121,9 +179,9 @@ import {classify, wdl} from './analysis.mjs';
         sqEl.className = `square ${isLight ? 'light' : 'dark'}`;
         sqEl.dataset.sq = idx;
 
-        if (lastMove && (idx === lastMove.from || idx === lastMove.to)) sqEl.classList.add('last-move');
+        if (!editor && lastMove && (idx === lastMove.from || idx === lastMove.to)) sqEl.classList.add('last-move');
         if (idx === selectedSq) sqEl.classList.add('selected');
-        if (hintMove && (idx === hintMove.from || idx === hintMove.to)) sqEl.classList.add('hint');
+        if (!editor && hintMove && (idx === hintMove.from || idx === hintMove.to)) sqEl.classList.add('hint');
         if (idx === checkKingSq) sqEl.classList.add('in-check');
 
         if (vc === 0) {
@@ -139,44 +197,64 @@ import {classify, wdl} from './analysis.mjs';
           sqEl.appendChild(fileLbl);
         }
 
-        const p = game.board[idx];
+        const p = editor ? editorPieceCode(editor.board[idx]) : game.board[idx];
         if (p !== 0) {
           sqEl.insertAdjacentHTML('beforeend', pieceSVG(p));
         }
 
-        const targetMove = legalTargets.find(m => m.to === idx);
+        const targetMove = editor ? null : legalTargets.find(m => m.to === idx);
         if (targetMove) {
           const marker = document.createElement('div');
           marker.className = (p !== 0 || targetMove.isEP) ? 'legal-ring' : 'legal-dot';
           sqEl.appendChild(marker);
         }
 
-        sqEl.addEventListener('click', () => handleSquareClick(idx));
+        sqEl.addEventListener('click', () => {
+          if (boardEl.dataset.skipClick === String(idx)) { delete boardEl.dataset.skipClick; return; }
+          handleSquareClick(idx);
+        });
         sqEl.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') { boardEl.dataset.dragFrom = idx; } });
         sqEl.addEventListener('pointerup', e => {
           const from = Number(boardEl.dataset.dragFrom);
           delete boardEl.dataset.dragFrom;
           if (from === idx || !Number.isInteger(from)) return;
+          if (editor) {
+            editor.move(from,idx); editorFrom=-1; boardEl.dataset.skipClick=String(idx); renderBoard(); return;
+          }
           const source = game.board[from];
           if (source === 0 || (source > 0 ? WHITE : BLACK) !== game.turn) return;
           selectedSq = from; legalTargets = game.getLegalMovesFrom(from);
+          boardEl.dataset.skipClick=String(idx);
           handleSquareClick(idx);
         });
         boardEl.appendChild(sqEl);
       }
     }
     updatePlayerBars();
+    renderArrows();
+    renderContext();
   }
 
   function renderMoves() {
-    movesEl.innerHTML = '';
-    for (let i = 0; i < sanHistory.length; i += 2) {
-      const row = document.createElement('div');
-      row.className = 'move-row';
-      row.innerHTML = `<span class="move-num">${(i / 2) + 1}.</span><span>${sanHistory[i] || ''}</span><span>${sanHistory[i + 1] || ''}</span>`;
-      movesEl.appendChild(row);
+    movesEl.replaceChildren();
+    const timeline = game.getTimeline();
+    let row = null, lastNumber = null;
+    for (let i = 0; i < timeline.length; i++) {
+      const m=timeline[i], parts=m.before.split(' '), number=Number(parts[5]);
+      if (number !== lastNumber) {
+        row=document.createElement('div');row.className='move-row';
+        const n=document.createElement('span');n.className='move-num';n.textContent=`${number}.`;row.appendChild(n);
+        movesEl.appendChild(row);lastNumber=number;
+        if (parts[1] === 'b') row.appendChild(document.createElement('span'));
+      }
+      if (game.ply === i+1) row.classList.add('active');
+      const btn=document.createElement('button');btn.textContent=m.san;
+      if (game.ply === i+1) btn.className='current';
+      btn.addEventListener('click',()=>navigateTo(i+1));row.appendChild(btn);
     }
-    movesEl.scrollTop = movesEl.scrollHeight;
+    document.getElementById('btn-first').disabled = document.getElementById('btn-prev').disabled = game.ply === 0;
+    document.getElementById('btn-next').disabled = document.getElementById('btn-last').disabled = document.getElementById('btn-redo').disabled = game.ply === game.totalPly;
+    document.getElementById('btn-undo').disabled = game.ply === 0;
   }
 
   function updateStatus() {
@@ -208,6 +286,7 @@ import {classify, wdl} from './analysis.mjs';
   function applyMove(move) {
     cancelSearch();
     clearReport();
+    reviewResults = [];
     const san = game.moveToSAN(move);
     game.makeMove(move);
     sanHistory.push(san);
@@ -217,6 +296,7 @@ import {classify, wdl} from './analysis.mjs';
     legalTargets = [];
 
     updateEvalBar(null);
+    statsEl.textContent = 'Posisi baru · belum dianalisis';
     renderBoard();
     renderMoves();
     const st = updateStatus();
@@ -252,6 +332,9 @@ import {classify, wdl} from './analysis.mjs';
     pendingStockfishAction = null;
     review = null;
     thinking = false;
+    arrowFen = null;
+    Object.keys(stockfishLines).forEach(key => delete stockfishLines[key]);
+    renderArrows();
     if (window.AndroidStockfish) AndroidStockfish.stop();
   }
   function requestStockfish(action, multiPv, fen = game.getFEN()) {
@@ -265,23 +348,33 @@ import {classify, wdl} from './analysis.mjs';
     activeInfo = null;
     Object.keys(stockfishLines).forEach(key => delete stockfishLines[key]);
     const id = ++requestId;
+    if (!review && action !== 'bot') updateEvalBar(null);
+    arrowFen = action === 'hint' ? fen : null;
     statsEl.textContent = 'Stockfish: memulai analisis…';
-    AndroidStockfish.analyze(id, requestedFen, settings.depth, multiPv, settings.threads, settings.hash, settings.skill);
+    const depth = action === 'bot' ? [0,7,10,13,16][Number(diffEl.value)] || 10 : settings.depth;
+    AndroidStockfish.analyze(id, requestedFen, depth, multiPv, settings.threads, settings.hash, settings.skill);
     return true;
   }
   window.onStockfishInfo = function(id, info) {
     if (id !== requestId || (review ? review.moves[review.index]?.[review.phase] !== requestedFen : game.getFEN() !== requestedFen)) return;
     stockfishLines[info.multipv || 1] = info;
     if (info.multipv === 1) activeInfo = info;
-    if (info.multipv === 1 && info.scoreType === 'cp') {
+    if (!review && info.multipv === 1 && info.scoreType === 'cp') {
+      renderContext();
       const cp = (game.turn === WHITE ? 1 : -1) * info.score;
       updateEvalBar(cp);
       const chance = wdl(cp);
       document.getElementById('wdl').textContent = `Est. putih: ${chance.win}% menang · ${chance.draw}% remis · ${chance.loss}% kalah`;
-    } else if (info.multipv === 1 && info.scoreType === 'mate') {
+      const endgameEl=document.getElementById('endgame');
+      if(!endgameEl.hidden) endgameEl.textContent+=` · Stockfish depth ${info.depth}: ${cp > 150 ? 'putih unggul' : cp < -150 ? 'hitam unggul' : 'posisi seimbang menurut eval'}. Tidak menjamin hasil.`;
+    } else if (!review && info.multipv === 1 && info.scoreType === 'mate') {
+      renderContext();
       evalLabelEl.textContent = `M${info.score}`;
       document.getElementById('wdl').textContent = 'Mate: persentase tidak dihitung';
+      const endgameEl=document.getElementById('endgame');
+      if(!endgameEl.hidden) endgameEl.textContent+=` · Stockfish depth ${info.depth}: mate ${info.score} dari pihak yang melangkah.`;
     }
+    if (arrowFen === game.getFEN()) renderArrows();
     statsEl.replaceChildren();
     const summary = document.createElement('span');
     summary.textContent = `Stockfish · depth ${info.depth} · ${Number(info.nodes).toLocaleString()} nodes · ${info.nps} nps · ${info.time} ms · hash ${info.hashfull}‰`;
@@ -297,8 +390,8 @@ import {classify, wdl} from './analysis.mjs';
     if (id !== requestId || (review ? review.moves[review.index]?.[review.phase] !== requestedFen : game.getFEN() !== requestedFen)) return;
     const action = pendingStockfishAction;
     pendingStockfishAction = null;
-    thinking = false;
     if (action === 'review') { reviewBestMove(uci); return; }
+    thinking = false;
     const move = moveFromUci(uci);
     if (action === 'bot' && move) applyMove(move);
     else if (action === 'hint' && move) { hintMove = move; renderBoard(); updateStatus(); }
@@ -339,10 +432,15 @@ import {classify, wdl} from './analysis.mjs';
       before:beforeCp === null ? null : wdl(beforeCp),after:afterCp === null ? null : wdl(afterCp)};
     if (beforeCp !== null && afterCp !== null) {
       const quality = classify(beforeCp, afterCp, m.color);
-      if (review.best === m.lan) quality.label = 'Best';
+      const legalCount = new ChessGame(m.before).getLegalMoves().length;
+      const known = recognizeOpening(m.after, openingData);
+      if (legalCount === 1) { quality.label = 'Forced'; quality.reason = 'Satu-satunya langkah legal'; }
+      else if (known && review.index < 20) { quality.label = 'Book'; quality.reason = `Posisi tercatat dalam referensi ${known.eco}; bukan jaminan langkah terbaik`; }
+      else if (review.best === m.lan) { quality.label = 'Best'; quality.reason = 'Sama dengan rekomendasi Stockfish pada posisi sebelumnya'; }
       else if (quality.label === 'Best/Excellent') quality.label = 'Excellent';
       result = {...result,...quality};
     }
+    result.beforeFen = m.before; result.afterFen = m.after; result.depth = activeInfo?.depth ?? null;
     review.results.push(result);
     review.index++;
     renderReview();
@@ -352,12 +450,14 @@ import {classify, wdl} from './analysis.mjs';
     } else {
       review = null; thinking = false;
       statusEl.textContent = 'Review selesai · hasil dari Stockfish';
+      statsEl.textContent = 'Review selesai · navigasikan langkah untuk melihat evaluasi yang tersimpan';
     }
   }
   function renderReview() {
     const report = document.getElementById('review-report');
     const svg = document.getElementById('eval-graph');
     const data = review.results;
+    reviewResults = data.slice();
     report.replaceChildren();
     const score = {w:[],b:[]};
     for (const r of data) {
@@ -379,12 +479,27 @@ import {classify, wdl} from './analysis.mjs';
       line.textContent = `${side === 'w' ? 'White' : 'Black'} mean retained-score accuracy: ${Math.round(score[side].reduce((a,b)=>a+b,0)/score[side].length)}% (${score[side].length} analyzed moves)`;
       report.prepend(line);
     }
-    const points = data.map((r,i)=>r.afterCp === null ? null : `${data.length === 1 ? 50 : 100*i/(data.length-1)},${50-Math.max(-800,Math.min(800,r.afterCp))/16}`).filter(Boolean);
-    svg.innerHTML = `<line x1="0" y1="50" x2="100" y2="50" stroke="#777" stroke-width=".5"/><polyline points="${points.join(' ')}" fill="none" stroke="#81b64c" stroke-width="1.5"/>`;
+    const x = i => data.length === 1 ? 50 : 100*i/(data.length-1);
+    const y = cp => 50-Math.max(-800,Math.min(800,cp))/16;
+    let path='', continuation=false;
+    for(let i=0;i<data.length;i++) {
+      const cp=data[i].afterCp;
+      if(cp === null) { continuation=false; continue; }
+      path+=`${continuation?'L':'M'}${x(i)},${y(cp)} `; continuation=true;
+    }
+    svg.innerHTML=`<line x1="0" y1="50" x2="100" y2="50" stroke="#777" stroke-width=".5"/><path d="${path}" fill="none" stroke="#81b64c" stroke-width="1.5"/>`;
+    const ns='http://www.w3.org/2000/svg';
+    data.forEach((r,i)=>{
+      if(r.afterCp === null || !['Mistake','Blunder'].includes(r.label)) return;
+      const dot=document.createElementNS(ns,'circle');
+      dot.setAttribute('cx',String(x(i)));dot.setAttribute('cy',String(y(r.afterCp)));
+      dot.setAttribute('r','2');dot.setAttribute('fill',r.label === 'Blunder' ? '#e05a47':'#e5a43b');
+      svg.appendChild(dot);
+    });
   }
   document.getElementById('btn-review').addEventListener('click', () => {
     const moves = game.chess.history({verbose:true});
-    if (!moves.length || !window.AndroidStockfish) { statusEl.textContent = 'Review memerlukan game dan binary Stockfish Android'; return; }
+    if (editor || !moves.length || !window.AndroidStockfish) { statusEl.textContent = 'Review memerlukan game dan binary Stockfish Android'; return; }
     cancelSearch();
     review = {moves,index:0,phase:'before',results:[]};
     thinking = true;
@@ -413,6 +528,13 @@ import {classify, wdl} from './analysis.mjs';
   }
 
   function handleSquareClick(sq) {
+    if (editor) {
+      if (editorFrom >= 0 && editorFrom !== sq) { editor.move(editorFrom, sq); editorFrom = -1; }
+      else if (editorPiece === 'move') { editorFrom = sq; renderBoard(); return; }
+      else editor.place(sq, editorPiece);
+      document.getElementById('editor-error').textContent = '';
+      renderBoard(); return;
+    }
     if (thinking || pendingPromo || !isHumanTurn()) return;
     if (game.getStatus().over) return;
 
@@ -438,9 +560,11 @@ import {classify, wdl} from './analysis.mjs';
   }
 
   document.getElementById('btn-new').addEventListener('click', () => {
+    editor=null; editorPanel.classList.add('hidden');
     cancelSearch();
     game = new ChessGame();
     clearReport();
+    reviewResults = [];
     selectedSq = -1;
     legalTargets = [];
     lastMove = null;
@@ -456,35 +580,41 @@ import {classify, wdl} from './analysis.mjs';
     if (!isHumanTurn()) triggerBotMove();
   });
 
-  document.getElementById('btn-undo').addEventListener('click', () => {
-    if (game.history.length === 0) return;
+  function navigateTo(ply) {
+    if (editor || ply < 0 || ply > game.totalPly) return;
     cancelSearch();
-    clearReport();
-    const mode = modeEl.value;
-    if (mode !== 'pvp' && game.history.length >= 2 && isHumanTurn()) {
-      game.undoMove(); sanHistory.pop();
-      game.undoMove(); sanHistory.pop();
-    } else {
-      game.undoMove(); sanHistory.pop();
-    }
-    const prev = game.history[game.history.length - 1];
-    lastMove = prev ? prev.move : null;
-    hintMove = null;
-    selectedSq = -1;
-    legalTargets = [];
-    updateEvalBar(null);
-    renderBoard();
-    renderMoves();
-    updateStatus();
-  });
+    game.goToPly(ply);
+    sanHistory = game.chess.history();
+    lastMove = game.history.at(-1)?.move || null;
+    hintMove = null; selectedSq = -1; legalTargets = [];
+    // Boolean 0 is a valid engine score; avoid falling back to a fabricated value.
+    const score = ply === 0 && reviewResults[0]?.beforeFen === game.getFEN() ? reviewResults[0].beforeCp
+      : ply > 0 && reviewResults[ply-1]?.afterFen === game.getFEN() ? reviewResults[ply-1].afterCp : null;
+    updateEvalBar(score);
+    statsEl.textContent = score === null ? 'Posisi ini belum dianalisis' : `Review Stockfish · depth ${reviewResults[ply ? ply-1 : 0]?.depth ?? '—'}`;
+    if (score !== null) { const c=wdl(score); document.getElementById('wdl').textContent=`Est. putih: ${c.win}% menang · ${c.draw}% remis · ${c.loss}% kalah`; }
+    renderBoard(); renderMoves(); updateStatus();
+  }
+  document.getElementById('btn-undo').addEventListener('click', () => navigateTo(game.ply-1));
+  document.getElementById('btn-redo').addEventListener('click', () => navigateTo(game.ply+1));
+  document.getElementById('btn-first').addEventListener('click', () => navigateTo(0));
+  document.getElementById('btn-prev').addEventListener('click', () => navigateTo(game.ply-1));
+  document.getElementById('btn-next').addEventListener('click', () => navigateTo(game.ply+1));
+  document.getElementById('btn-last').addEventListener('click', () => navigateTo(game.totalPly));
 
   document.getElementById('btn-flip').addEventListener('click', () => {
     flipped = !flipped;
     renderBoard();
   });
 
+  document.getElementById('btn-bot').addEventListener('click', () => {
+    if (editor || thinking || modeEl.value === 'pvp' || isHumanTurn() || game.getStatus().over) {
+      statusEl.textContent = 'Bot hanya dapat dilanjutkan pada giliran Stockfish'; return;
+    }
+    triggerBotMove();
+  });
   document.getElementById('btn-hint').addEventListener('click', () => {
-    if (thinking || game.getStatus().over) return;
+    if (thinking || editor || game.getStatus().over) return;
     thinking = true;
     updateStatus();
     requestStockfish('hint', settings.multiPv);
@@ -498,7 +628,7 @@ import {classify, wdl} from './analysis.mjs';
   }
   document.getElementById('btn-import-fen').addEventListener('click', () => {
     const fen = prompt('Tempel FEN:'); if (fen === null) return;
-    try { const next = new ChessGame(fen); cancelSearch(); game = next; resetImported(); }
+    try { validatePosition(fen); const next = new ChessGame(fen); cancelSearch(); game = next; resetImported(); }
     catch (e) { statusEl.textContent = `FEN ditolak: ${e.message}`; }
   });
   document.getElementById('btn-import-pgn').addEventListener('click', () => {
@@ -508,10 +638,11 @@ import {classify, wdl} from './analysis.mjs';
   });
   function resetImported() {
     clearReport();
+    reviewResults = [];
     sanHistory = game.chess.history();
     lastMove = game.history.at(-1)?.move || null;
     hintMove = null; selectedSq = -1; legalTargets = [];
-    updateEvalBar(null); renderBoard(); renderMoves(); updateStatus();
+    updateEvalBar(null); statsEl.textContent='Posisi impor · belum dianalisis'; renderBoard(); renderMoves(); updateStatus();
   }
   document.getElementById('btn-pgn').addEventListener('click', () => {
     prompt('Salin PGN:', game.getPGN());
@@ -526,6 +657,55 @@ import {classify, wdl} from './analysis.mjs';
     } catch {
       prompt('Salin FEN ini:', fen);
     }
+  });
+
+  const editorPanel=document.getElementById('editor-panel');
+  const editorPalette=document.getElementById('editor-palette');
+  const palette=[...'KQRBNPkqrbnp'];
+  function paintPalette() {
+    editorPalette.replaceChildren();
+    for(const symbol of ['move',...palette,null]) {
+      const btn=document.createElement('button');
+      btn.type='button';
+      if(symbol === editorPiece) btn.classList.add('chosen');
+      btn.title = symbol === 'move' ? 'Pindahkan bidak: asal lalu tujuan' : symbol === null ? 'Hapus bidak' : `Tempatkan ${symbol}`;
+      if(symbol === 'move') btn.textContent='↔';
+      else if(symbol === null) btn.textContent='×';
+      else btn.innerHTML=pieceSVG(editorPieceCode(symbol));
+      btn.addEventListener('click',()=>{editorPiece=symbol;editorFrom=-1;paintPalette();});
+      editorPalette.appendChild(btn);
+    }
+  }
+  function editorForm() {
+    document.getElementById('editor-turn').value=editor.turn;
+    document.getElementById('editor-ep').value=editor.ep;
+    for(const box of editorPanel.querySelectorAll('[data-castle]')) box.checked=editor.castling.includes(box.dataset.castle);
+    document.getElementById('editor-error').textContent='';
+    paintPalette();
+  }
+  document.getElementById('btn-editor').addEventListener('click',()=>{
+    cancelSearch();
+    editor=new PositionEditor(game.getFEN()); editorFrom=-1; editorPiece='P';
+    editorForm(); editorPanel.classList.remove('hidden');
+    renderBoard(); editorPanel.scrollIntoView({block:'nearest'});
+  });
+  document.getElementById('editor-cancel').addEventListener('click',()=>{
+    editor=null;editorFrom=-1;editorPanel.classList.add('hidden');renderBoard();updateStatus();
+  });
+  document.getElementById('editor-clear').addEventListener('click',()=>{
+    editor.board.fill(null);editor.castling='-';editor.ep='-';editorForm();renderBoard();
+  });
+  document.getElementById('editor-apply').addEventListener('click',()=>{
+    if(!editor) return;
+    editor.turn=document.getElementById('editor-turn').value;
+    editor.castling=[...editorPanel.querySelectorAll('[data-castle]:checked')].map(b=>b.dataset.castle).join('')||'-';
+    editor.ep=document.getElementById('editor-ep').value.trim().toLowerCase()||'-';
+    try {
+      const fen=editor.validate();
+      cancelSearch(); game=new ChessGame(fen); editor=null;editorFrom=-1;
+      editorPanel.classList.add('hidden');modeEl.value='pvp';
+      resetImported(); statusEl.textContent='Posisi editor diterapkan; analisis perlu dimulai kembali';
+    } catch(e) {document.getElementById('editor-error').textContent=e.message;}
   });
 
   modeEl.addEventListener('change', () => {

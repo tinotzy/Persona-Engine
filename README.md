@@ -36,7 +36,7 @@ Use `node --test tests/*.test.mjs` to test rules/PGN/FEN/heuristics without Andr
 
 Accuracy = round(100 × exp(-max(0, mover-adjusted before CP − after CP) / 180)); mean accuracy is the arithmetic mean of classified moves. This is a heuristic retention metric, **not** Chess.com accuracy or win probability. Classification: Best if played UCI equals engine best at the before position; otherwise Excellent <15 cp loss, Good <40, Inaccuracy <90, Mistake <180, Blunder ≥180. Mate/unknown positions are excluded. "Brilliant", "Great" and "Book" are intentionally not assigned without validated criteria.
 
-This sandbox has no JDK, Android SDK/NDK, emulator or device. **CI built the Android APK and native ARM64/ARMv7/x86_64 executables**, and JS tests passed both locally and in CI; Android installation, overlay behavior and execution of Stockfish on a device remain unverified. No claim of running Android NNUE is made. The CI APK artifact can be downloaded from the Actions run (binary not committed). Review source is implemented but has not been device-verified; mate lines have no WDL estimate or classification. Arrows, threat detection, opening recognition, redo, setup editor, save/load and deeper time/infinite UCI controls remain to be implemented. The WDL heuristic must not be interpreted as a measured real-world probability. Engine strength/depth/threads/hash are clamped for mobile safety. UI and overlay must be tested on an actual phone before release.
+This sandbox has no JDK, Android SDK/NDK, emulator or device. **CI built the Android APK and native ARM64/ARMv7/x86_64 executables**, and JS tests passed both locally and in CI; Android installation, overlay behavior and execution of Stockfish on a device remain unverified. No claim of running Android NNUE is made. The CI APK artifact can be downloaded from the Actions run (binary not committed). Review source is implemented but has not been device-verified; mate lines have no WDL estimate or classification. Full tactical threat search, game persistence, and deeper time/infinite UCI controls remain to be implemented. The WDL heuristic must not be interpreted as a measured real-world probability. Engine strength/depth/threads/hash are clamped for mobile safety. UI and overlay must be tested on an actual phone before release.
 
 ## Progress (local evidence, 2026-12-28)
 
@@ -45,18 +45,44 @@ Percentages measure the requested scope **and verification**, not lines of code.
 | Stage | Progress | Evidence / remaining work |
 | --- | ---: | --- |
 | Repository audit | 100% | Base tree and remote archive inspected |
-| Project structure repair | 65% | Restored sources and wrapper; Gradle not executable here |
+| Project structure repair | 75% | CI Gradle passes; runtime test pending |
 | Stockfish source integration | 70% | CI cross-built 3 ABIs; Android execution unverified |
 | NNUE integration | 75% | CI compiled embedded official nets; device loading unverified |
 | UCI communication | 70% | Background bridge; host UCI test passed; device bridge test pending |
 | WDL percentage | 50% | Deterministic heuristic + JS tests; device presentation pending |
-| Move classification | 45% | Tested helper used by review; native/device verification pending |
-| MultiPV | 45% | UCI option/parsing/display, native test pending |
-| Advanced chess features | 50% | Legal rules tested; review source exists, editor absent |
-| PGN/FEN | 70% | Parser/serializer tests pass; Android clipboard UX pending |
-| Floating engine | 45% | Service source preserved/improved; device test pending |
-| UI/UX | 40% | Existing board, settings and graph controls; usability test pending |
-| Automated testing | 70% | 5 Node groups + CI Gradle passed; host UCI test passed; device tests pending |
+| Move classification | 55% | Review adds forced/book only on verifiable evidence; device test pending |
+| MultiPV | 65% | UCI option, legal PV arrows, host test; Android runtime pending |
+| Advanced chess features | 70% | Editor, timeline, board insights implemented + Node tests |
+| PGN/FEN | 80% | Parser/serializer and strict editor FEN tests pass; Android UX pending |
+| Floating engine | 55% | Resize, bounds, watchdog and lifecycle changes; emulator pending |
+| UI/UX | 55% | Navigation, editor, arrows, context panels; Android usability pending |
+| Automated testing | 75% | 10 Node groups; CI APK and host UCI passed earlier; Android tests pending |
 | Android APK build | 80% | CI debug APK artifact exists; device install unverified |
 
-**Overall:** about **65%** of the full requested overhaul, not a release-ready build.
+**Overall:** about **72%** of the full requested overhaul, not a release-ready build.
+
+## Additional features in progress (PR #1)
+
+The position editor now holds a draft separately from the game. Pick a piece or
+Move/Delete in its palette, tap or drag on the board, set side-to-move, castling
+rights and en-passant, then Apply. FEN validation checks king count, adjacency,
+castling pieces, pawn ranks and en-passant pawn history before replacing the
+current game; Cancel leaves it unchanged. Imported FEN gets the same checks.
+Undo/Redo and move-list navigation use the chess.js timeline. A new move at an
+older ply discards the redo branch. Changing position cancels engine requests,
+clears stale arrows and displays an unknown evaluation until a matching result
+is available. "Lanjut Bot" explicitly resumes the engine when it is its turn.
+
+MultiPV arrows represent only legal first PV moves at the *current* FEN. They
+rotate on board flip and can be disabled. Board insights show directly computed
+attack/defense, material, one-ply legal checks and immediate mates; an attacked
+piece is not necessarily lost. Endgame phase is a material heuristic and the
+outcome is never inferred from material alone. Opening names require an exact
+position in the pinned Lichess CC0 opening database; otherwise the UI says
+"Unknown Opening". See `scripts/README-openings.md` for provenance.
+
+`app/src/androidTest` contains **real** ABI/UCI engine and overlay lifecycle
+instrumentation tests. CI compiles them, but they run on an emulator only for a
+manual `workflow_dispatch` of the Android workflow. A green host smoke test or
+compilation is *not* evidence of emulator/device runtime success. The emulator
+job must pass before claiming runtime validation.

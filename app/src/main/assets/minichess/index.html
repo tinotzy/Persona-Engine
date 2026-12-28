@@ -64,16 +64,24 @@
       <div class="btn-grid">
         <button class="primary" id="btn-new">Permainan Baru</button>
         <button id="btn-undo">Undo</button>
+        <button id="btn-redo">Redo</button>
+        <button id="btn-first" aria-label="Langkah awal">|◀</button>
+        <button id="btn-prev" aria-label="Langkah sebelumnya">◀</button>
+        <button id="btn-next" aria-label="Langkah berikutnya">▶</button>
+        <button id="btn-last" aria-label="Langkah terakhir">▶|</button>
         <button id="btn-flip">Putar Papan</button>
         <button id="btn-hint">Hint Engine</button>
+        <button id="btn-bot">Lanjut Bot</button>
         <button id="btn-stop">Stop Analisis</button>
         <button id="btn-fen">Salin FEN</button>
         <button id="btn-import-fen">Impor FEN</button>
         <button id="btn-pgn">Ekspor PGN</button>
         <button id="btn-import-pgn">Impor PGN</button>
         <button id="btn-review">Review Game</button>
+        <button id="btn-editor">Editor Posisi</button>
       </div>
 
+      <label class="inline-check"><input id="show-arrows" type="checkbox" checked> Panah MultiPV</label>
       <details class="engine-settings"><summary>Pengaturan Stockfish</summary>
         <label>Depth <input id="setting-depth" type="number" min="4" max="24" value="12"></label>
         <label>MultiPV <input id="setting-multiPv" type="number" min="1" max="5" value="3"></label>
@@ -81,6 +89,9 @@
         <label>Hash MB <input id="setting-hash" type="number" min="8" max="64" value="16"></label>
         <label>Skill (0–20) <input id="setting-skill" type="number" min="0" max="20" value="20"></label>
       </details>
+      <div class="status-box" id="opening">Unknown Opening</div>
+      <details class="engine-settings" id="insights-panel"><summary>Ancaman & materi</summary><div id="insights"></div></details>
+      <div class="status-box" id="endgame" hidden></div>
       <div class="status-box" id="wdl">Estimasi: menunggu Stockfish</div>
       <div class="engine-stats" id="engine-stats">
         <span>Depth: -</span>
@@ -88,6 +99,15 @@
         <span>0 ms</span>
       </div>
 
+      <section class="editor-panel hidden" id="editor-panel" aria-label="Editor posisi">
+        <h3>Editor posisi</h3><p>Pilih bidak, lalu ketuk petak. Pilih kosong untuk menghapus; pindahkan bidak dengan memilihnya lalu ketuk tujuan.</p>
+        <div class="editor-palette" id="editor-palette"></div>
+        <label>Giliran <select id="editor-turn"><option value="w">Putih</option><option value="b">Hitam</option></select></label>
+        <fieldset><legend>Hak rokade</legend><label><input type="checkbox" data-castle="K">K</label><label><input type="checkbox" data-castle="Q">Q</label><label><input type="checkbox" data-castle="k">k</label><label><input type="checkbox" data-castle="q">q</label></fieldset>
+        <label>En passant <input id="editor-ep" placeholder="- atau e3" maxlength="2"></label>
+        <div id="editor-error" role="alert"></div>
+        <div class="btn-grid"><button id="editor-clear">Kosongkan papan</button><button id="editor-apply" class="primary">Terapkan</button><button id="editor-cancel">Batal</button></div>
+      </section>
       <div class="moves-panel"><div class="moves-header">Review · eval putih (cp)</div><svg id="eval-graph" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Grafik evaluasi Stockfish"></svg><div id="review-report"></div></div>
       <div class="moves-panel">
         <div class="moves-header">Riwayat Langkah</div>

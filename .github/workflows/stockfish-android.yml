@@ -43,7 +43,41 @@ jobs:
         run: node --test tests/*.test.mjs
       - name: Build and unit tests
         run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+      - name: Compile Android instrumentation tests (no device)
+        run: ./gradlew --no-daemon assembleDebugAndroidTest
       - uses: actions/upload-artifact@v4
         with:
           name: persona-engine-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+
+  emulator-smoke:
+    if: github.event_name == 'workflow_dispatch'
+    needs: android
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/download-artifact@v4
+        with:
+          name: persona-engine-debug-apk
+          path: apk
+      - name: Install test SDK components
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-34' 'build-tools;34.0.0'
+      - name: Compile instrumentation APK
+        run: ./gradlew --no-daemon assembleDebugAndroidTest
+      - name: Run real x86_64 Stockfish and overlay on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          script: |
+            adb install apk/app-debug.apk
+            adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell appops set com.minichess.floating SYSTEM_ALERT_WINDOW allow
+            adb shell am instrument -w -r com.minichess.floating.test/androidx.test.runner.AndroidJUnitRunner

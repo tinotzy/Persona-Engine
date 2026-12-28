@@ -31,6 +31,7 @@ import androidx.core.app.NotificationCompat
 import kotlin.math.abs
 import android.provider.Settings
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class FloatingChessService : Service() {
 
@@ -54,6 +55,9 @@ class FloatingChessService : Service() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var stockfish: StockfishUciEngine? = null
     private val engineWorker = Executors.newSingleThreadExecutor()
+    private val watchdog = Executors.newSingleThreadScheduledExecutor()
+    @Volatile private var requestedId = -1
+    @Volatile private var completedId = -1
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -72,7 +76,7 @@ class FloatingChessService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
@@ -97,8 +101,8 @@ class FloatingChessService : Service() {
 
         val density = resources.displayMetrics.density
         panelParams = WindowManager.LayoutParams(
-            (332 * density).toInt(),
-            (460 * density).toInt(),
+            minOf((332 * density).toInt(), resources.displayMetrics.widthPixels - (16 * density).toInt()),
+            minOf((460 * density).toInt(), resources.displayMetrics.heightPixels - (80 * density).toInt()),
             overlayType,
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT
@@ -137,6 +141,14 @@ class FloatingChessService : Service() {
         panelView.findViewById<ImageButton>(R.id.btnClose).setOnClickListener {
             stopSelf()
         }
+        panelView.findViewById<ImageButton>(R.id.btnResize).setOnClickListener {
+            val expanded = panelParams.width > (350 * density).toInt()
+            panelParams.width = minOf(((if (expanded) 332 else 420) * density).toInt(), resources.displayMetrics.widthPixels - (16 * density).toInt())
+            panelParams.height = minOf(((if (expanded) 460 else 620) * density).toInt(), resources.displayMetrics.heightPixels - (80 * density).toInt())
+            panelParams.x = panelParams.x.coerceIn(0, (resources.displayMetrics.widthPixels - panelParams.width).coerceAtLeast(0))
+            panelParams.y = panelParams.y.coerceIn(0, (resources.displayMetrics.heightPixels - panelParams.height).coerceAtLeast(0))
+            if (panelView.parent != null) windowManager.updateViewLayout(panelView, panelParams)
+        }
 
         // Geser bubble & ketuk untuk membuka panel
         attachDragHandler(bubbleView, bubbleParams, onTap = { expandPanel() })
@@ -153,14 +165,27 @@ class FloatingChessService : Service() {
     private inner class StockfishBridge {
         @JavascriptInterface
         fun analyze(id: Int, fen: String, depth: Int, multiPv: Int, threads: Int, hash: Int, skill: Int) {
+            requestedId = id
             engineWorker.execute {
-                try { stockfish?.analyze(id, fen, depth, multiPv, threads, hash, skill) }
-                catch (e: Exception) { jsCall("onStockfishError", "$id,${JSONObject.quote(e.message ?: "Engine error")}") }
+                if (id != requestedId) return@execute
+                try {
+                    stockfish?.analyze(id, fen, depth, multiPv, threads, hash, skill)
+                    watchdog.schedule({
+                        if (id == requestedId && id != completedId && stockfish?.isSearching() == true) {
+                            stockfish?.stopSearch()
+                            jsCall("onStockfishError", "$id,${JSONObject.quote("Batas 60 detik analisis tercapai; engine dihentikan")}")
+                            watchdog.schedule({
+                                if (id == requestedId && stockfish?.isSearching() == true) stockfish?.close()
+                            }, 5, TimeUnit.SECONDS)
+                        }
+                    }, 60, TimeUnit.SECONDS)
+                }
+                catch (e: Exception) { if (id == requestedId) jsCall("onStockfishError", "$id,${JSONObject.quote(e.message ?: "Engine error")}") }
             }
         }
 
         @JavascriptInterface
-        fun stop() { stockfish?.stopSearch() }
+        fun stop() { requestedId = -1; stockfish?.stopSearch() }
     }
 
     private fun jsCall(function: String, payload: String) {
@@ -172,8 +197,8 @@ class FloatingChessService : Service() {
         stockfish = StockfishUciEngine(
             executable = binary,
             onInfo = { id, info -> jsCall("onStockfishInfo", "$id,$info") },
-            onBestMove = { id, move -> jsCall("onStockfishBestMove", "$id,${JSONObject.quote(move)}") },
-            onError = { message -> jsCall("onStockfishError", JSONObject.quote(message)) }
+            onBestMove = { id, move -> completedId = id; jsCall("onStockfishBestMove", "$id,${JSONObject.quote(move)}") },
+            onError = { message -> jsCall("onStockfishError", "$requestedId,${JSONObject.quote(message)}") }
         )
         // Start lazily on the first analysis request, not while the floating panel is idle.
     }
@@ -205,8 +230,10 @@ class FloatingChessService : Service() {
                     val dx = (event.rawX - touchX).toInt()
                     val dy = (event.rawY - touchY).toInt()
                     if (abs(dx) > 8 || abs(dy) > 8) moved = true
-                    params.x = initialX + dx
-                    params.y = initialY + dy
+                    val width = if (params.width > 0) params.width else (58 * resources.displayMetrics.density).toInt()
+                    val height = if (params.height > 0) params.height else (58 * resources.displayMetrics.density).toInt()
+                    params.x = (initialX + dx).coerceIn(0, (resources.displayMetrics.widthPixels - width).coerceAtLeast(0))
+                    params.y = (initialY + dy).coerceIn(0, (resources.displayMetrics.heightPixels - height).coerceAtLeast(0))
                     if (targetView.parent != null) {
                         windowManager.updateViewLayout(targetView, params)
                     }
@@ -242,7 +269,7 @@ class FloatingChessService : Service() {
                 "Persona Engine overlay",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Notifikasi saat floating bubble MiniChess aktif"
+                description = "Notifikasi saat papan catur mengambang aktif"
             }
             val nm = getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(channel)
@@ -285,9 +312,12 @@ class FloatingChessService : Service() {
             }
         } catch (_: Exception) {}
 
-        stockfish?.close()
+        requestedId = -1
+        watchdog.shutdownNow()
         engineWorker.shutdownNow()
+        val engine = stockfish
         stockfish = null
+        Thread({ engine?.close() }, "Stockfish-cleanup").start()
         webView?.apply {
             stopLoading()
             destroy()

@@ -58,7 +58,7 @@ class StockfishUciEngine(
     // The prior search is drained BEFORE issuing a new position: a stale bestmove
     // must never be mistaken for the response to the new position.
     fun analyze(id: Int, fen: String, depth: Int, multiPv: Int, threads: Int, hash: Int, skill: Int) {
-        require(fen.length < 128 && !fen.contains('\n') && !fen.contains('\r') && fen.split(' ').size == 6) { "FEN tidak valid" }
+        validateFenSyntax(fen)
         start()
         val old = finished
         if (old.count > 0) {
@@ -76,6 +76,21 @@ class StockfishUciEngine(
         finished = CountDownLatch(1)
         send("position fen $fen")
         send("go depth ${depth.coerceIn(4, 24)}")
+    }
+
+    fun isSearching(): Boolean = active.get() && finished.count > 0
+
+    private fun validateFenSyntax(fen: String) {
+        require(fen.length < 128 && !fen.contains('\n') && !fen.contains('\r')) { "FEN terlalu panjang / karakter tidak valid" }
+        val p = fen.trim().split(Regex("\\s+"))
+        require(p.size == 6 && p[1] in listOf("w", "b") &&
+            p[2].matches(Regex("-|K?Q?k?q?")) &&
+            p[3].matches(Regex("-|[a-h][36]")) &&
+            (p[4].toIntOrNull() ?: -1) >= 0 && (p[5].toIntOrNull() ?: 0) >= 1) { "FEN tidak valid" }
+        val rows = p[0].split('/')
+        require(rows.size == 8 && rows.all { row ->
+            row.matches(Regex("[1-8prnbqkPRNBQK]+")) && row.sumOf { ch -> if (ch in '1'..'8') ch.digitToInt() else 1 } == 8
+        } && p[0].count { it == 'K' } == 1 && p[0].count { it == 'k' } == 1) { "FEN papan tidak valid" }
     }
 
     fun stopSearch() {

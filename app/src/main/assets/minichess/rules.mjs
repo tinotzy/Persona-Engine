@@ -14,18 +14,39 @@ function adapt(m) {
     promo:m.promotion ? types[m.promotion] : 0,isEP:m.flags.includes('e'),san:m.san};
 }
 export class ChessGame {
-  constructor(fen) { this.chess = new Chess(); if (fen) this.loadFEN(fen); }
+  constructor(fen) { this.chess = new Chess(); this.future = []; if (fen) this.loadFEN(fen); }
   get board() { return Array.from(this.chess.board().flat(), p => p ? types[p.type] * (p.color === 'w' ? 1 : -1) : 0); }
   get turn() { return this.chess.turn() === 'w' ? WHITE : BLACK; }
   get history() { return this.chess.history({verbose:true}).map(m => ({move:adapt(m),captured:adapt(m).captured})); }
   getFEN() { return this.chess.fen(); }
-  loadFEN(fen) { const result = validateFen(fen); if (!result.ok) throw Error(result.error); this.chess.load(fen); }
-  loadPGN(pgn) { const next = new Chess(); next.loadPgn(pgn); this.chess = next; }
+  loadFEN(fen) { const result = validateFen(fen); if (!result.ok) throw Error(result.error); this.chess.load(fen); this.future = []; }
+  loadPGN(pgn) { const next = new Chess(); next.loadPgn(pgn); this.chess = next; this.future = []; }
   getPGN() { return this.chess.pgn(); }
+  get ply() { return this.chess.history().length; }
+  get totalPly() { return this.ply + this.future.length; }
+  getTimeline() { return this.chess.history({verbose:true}).concat([...this.future].reverse()); }
+  goToPly(ply) {
+    if (!Number.isInteger(ply) || ply < 0 || ply > this.totalPly) throw Error('Invalid ply');
+    while (this.ply > ply) this.undoMove();
+    while (this.ply < ply) this.redoMove();
+  }
+  redoMove() {
+    if (!this.future.length) return null;
+    const m = this.future.pop();
+    return this.chess.move({from:m.from,to:m.to,promotion:m.promotion});
+  }
   getLegalMoves() { return this.chess.moves({verbose:true}).map(adapt); }
   getLegalMovesFrom(i) { return this.chess.moves({square:sqToAlgebraic(i),verbose:true}).map(adapt); }
-  makeMove(m) { return this.chess.move({from:sqToAlgebraic(m.from),to:sqToAlgebraic(m.to),promotion:m.promo ? reverse[m.promo] : undefined}); }
-  undoMove() { return this.chess.undo(); }
+  makeMove(m) {
+    const played = this.chess.move({from:sqToAlgebraic(m.from),to:sqToAlgebraic(m.to),promotion:m.promo ? reverse[m.promo] : undefined});
+    this.future = [];
+    return played;
+  }
+  undoMove() {
+    const m = this.chess.undo();
+    if (m) this.future.push(m);
+    return m;
+  }
   moveToSAN(m) { return this.getLegalMoves().find(x => x.from === m.from && x.to === m.to && x.promo === m.promo)?.san || ''; }
   inCheck() { return this.chess.isCheck(); }
   findKing(side) { return this.board.indexOf(side * KING); }
