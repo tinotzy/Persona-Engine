@@ -21,7 +21,7 @@ The branch base contained **only** a README; the archive referenced by it was ab
 
 `./scripts/build-stockfish.sh` clones **official-stockfish/Stockfish** tag `sf_17.1`, verifies commit `03e27488f3d21d8ff4dbf3065603afa21dbd0ef3`, downloads its two matching NNUE nets through Stockfish's `make net` (SHA256-prefix validated), and cross-compiles with NDK 27.2.12479018 for arm64-v8a, armeabi-v7a and x86_64. Stockfish embeds both nets into its executable (`incbin`); there are no separate runtime assets. Executables are installed as `libstockfish.so` in ABI-specific `jniLibs` for Android extraction to `nativeLibraryDir`. They are **not** JNI shared libraries; Android launches them via `ProcessBuilder`. `useLegacyPackaging` ensures extraction. No binaries are currently committed. Do not distribute the app without the corresponding Stockfish GPL-3.0-or-later source/license and the chess.js license.
 
-GitHub Actions `.github/workflows/stockfish-android.yml` builds native engines, validates ELF architectures, runs JS tests and Gradle tests, builds and uploads an APK artifact. The official native cross-build and `assembleDebug` succeeded on GitHub Actions run `52366282915`; the binary/NNUE path has **not been validated on a real Android device**. A host UCI/NNUE smoke test was added subsequently and awaits a green run. If packaging/execution fails, the app reports an engine error rather than inventing analysis. Consult the workflow logs for build failures.
+GitHub Actions `.github/workflows/stockfish-android.yml` builds native engines, validates ELF architectures, runs JS tests and Gradle tests, builds and uploads an APK artifact. The official native cross-build and `assembleDebug` succeeded on GitHub Actions run `52367049898`; the binary/NNUE path has **not been validated on a real Android device**. The same CI run also passed an official Stockfish host UCI smoke test (initialization, NNUE load, MultiPV, FEN, depth search and stop). If packaging/execution fails, the app reports an engine error rather than inventing analysis. Consult the workflow logs for build failures.
 
 ## Build / install
 
@@ -47,8 +47,8 @@ Percentages measure the requested scope **and verification**, not lines of code.
 | Repository audit | 100% | Base tree and remote archive inspected |
 | Project structure repair | 65% | Restored sources and wrapper; Gradle not executable here |
 | Stockfish source integration | 70% | CI cross-built 3 ABIs; Android execution unverified |
-| NNUE integration | 65% | CI compiled embedded official nets; device loading unverified |
-| UCI communication | 55% | Background bridge; host smoke test pending CI, device test pending |
+| NNUE integration | 75% | CI compiled embedded official nets; device loading unverified |
+| UCI communication | 70% | Background bridge; host UCI test passed; device bridge test pending |
 | WDL percentage | 50% | Deterministic heuristic + JS tests; device presentation pending |
 | Move classification | 45% | Tested helper used by review; native/device verification pending |
 | MultiPV | 45% | UCI option/parsing/display, native test pending |
@@ -56,7 +56,7 @@ Percentages measure the requested scope **and verification**, not lines of code.
 | PGN/FEN | 70% | Parser/serializer tests pass; Android clipboard UX pending |
 | Floating engine | 45% | Service source preserved/improved; device test pending |
 | UI/UX | 40% | Existing board, settings and graph controls; usability test pending |
-| Automated testing | 60% | 5 Node groups + CI Gradle passed; host UCI/device tests pending |
+| Automated testing | 70% | 5 Node groups + CI Gradle passed; host UCI test passed; device tests pending |
 | Android APK build | 80% | CI debug APK artifact exists; device install unverified |
 
-**Overall:** about **60%** of the full requested overhaul, not a release-ready build.
+**Overall:** about **65%** of the full requested overhaul, not a release-ready build.
