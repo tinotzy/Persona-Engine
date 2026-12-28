@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Persona Engine</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="app">
+    <section class="board-section">
+      <div class="player-bar" id="top-player">
+        <div class="player-info">
+          <div class="avatar" id="top-avatar">🤖</div>
+          <strong id="top-name">Stockfish</strong>
+        </div>
+        <div class="captured" id="top-captured"></div>
+      </div>
+
+      <div class="board-row">
+        <div class="eval-bar" title="Evaluasi posisi">
+          <div class="eval-fill" id="eval-fill"></div>
+          <span class="eval-label" id="eval-label">0.0</span>
+        </div>
+        <div class="board" id="board" aria-label="Papan catur"></div>
+      </div>
+
+      <div class="player-bar" id="bottom-player">
+        <div class="player-info">
+          <div class="avatar" id="bottom-avatar">♟</div>
+          <strong id="bottom-name">Kamu (Putih)</strong>
+        </div>
+        <div class="captured" id="bottom-captured"></div>
+      </div>
+    </section>
+
+    <aside class="sidebar">
+      <div class="brand">
+        <h1>Persona Engine</h1>
+        <p>TinoXD · Stockfish NNUE · local analysis</p>
+      </div>
+
+      <div class="status-box" id="status">Giliran Putih</div>
+
+      <div class="controls-group">
+        <label for="difficulty">Preset kedalaman bot</label>
+        <select id="difficulty">
+          <option value="1">Cepat</option>
+          <option value="2">Seimbang</option>
+          <option value="3" selected>Mendalam</option>
+          <option value="4">Maksimum</option>
+        </select>
+      </div>
+
+      <div class="controls-group">
+        <label for="mode">Mode Main</label>
+        <select id="mode">
+          <option value="w" selected>Kamu main Putih vs Bot</option>
+          <option value="b">Kamu main Hitam vs Bot</option>
+          <option value="pvp">2 Pemain (Lokal)</option>
+        </select>
+      </div>
+
+      <div class="btn-grid">
+        <button class="primary" id="btn-new">Permainan Baru</button>
+        <button id="btn-undo">Undo</button>
+        <button id="btn-flip">Putar Papan</button>
+        <button id="btn-hint">Hint Engine</button>
+        <button id="btn-stop">Stop Analisis</button>
+        <button id="btn-fen">Salin FEN</button>
+        <button id="btn-import-fen">Impor FEN</button>
+        <button id="btn-pgn">Ekspor PGN</button>
+        <button id="btn-import-pgn">Impor PGN</button>
+        <button id="btn-review">Review Game</button>
+      </div>
+
+      <details class="engine-settings"><summary>Pengaturan Stockfish</summary>
+        <label>Depth <input id="setting-depth" type="number" min="4" max="24" value="12"></label>
+        <label>MultiPV <input id="setting-multiPv" type="number" min="1" max="5" value="3"></label>
+        <label>Threads <input id="setting-threads" type="number" min="1" max="2" value="1"></label>
+        <label>Hash MB <input id="setting-hash" type="number" min="8" max="64" value="16"></label>
+        <label>Skill (0–20) <input id="setting-skill" type="number" min="0" max="20" value="20"></label>
+      </details>
+      <div class="status-box" id="wdl">Estimasi: menunggu Stockfish</div>
+      <div class="engine-stats" id="engine-stats">
+        <span>Depth: -</span>
+        <span>Nodes: 0</span>
+        <span>0 ms</span>
+      </div>
+
+      <div class="moves-panel"><div class="moves-header">Review · eval putih (cp)</div><svg id="eval-graph" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Grafik evaluasi Stockfish"></svg><div id="review-report"></div></div>
+      <div class="moves-panel">
+        <div class="moves-header">Riwayat Langkah</div>
+        <div class="moves-list" id="moves-list"></div>
+      </div>
+    </aside>
+  </main>
+
+  <div class="modal hidden" id="promo-modal">
+    <div class="modal-card">
+      <h3>Pilih bidak promosi</h3>
+      <div class="promo-options" id="promo-options"></div>
+    </div>
+  </div>
+
+  
+  <script type="module" src="app.js"></script>
+</body>
+</html>
