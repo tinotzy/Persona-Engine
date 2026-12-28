@@ -23,7 +23,12 @@ jobs:
       - name: Compile official Stockfish 17.1 with embedded NNUE networks
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
-        run: scripts/build-stockfish.sh
+        run: |
+          if ! scripts/build-stockfish.sh > /tmp/persona-native.log 2>&1; then
+            tail -30 /tmp/persona-native.log | while IFS= read -r line; do echo "::error::${line}"; done
+            exit 1
+          fi
+          tail -10 /tmp/persona-native.log
       - name: Rule and analysis tests
         run: node --test tests/*.test.mjs
       - name: Build and unit tests
