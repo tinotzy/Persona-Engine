@@ -50,6 +50,12 @@ class FloatingChessService : Service() {
             private set
         @Volatile var pageLoaded: Boolean = false
             private set
+        @Volatile var isOverlayReady: Boolean = false
+            private set
+        @Volatile var isPanelExpanded: Boolean = false
+            private set
+        @Volatile var overlayFailure: String = ""
+            private set
         @Volatile var lastWebError: String = ""
             private set
     }
@@ -76,12 +82,22 @@ class FloatingChessService : Service() {
         isRunning = true
         isPageReady = false
         pageLoaded = false
+        isOverlayReady = false
+        isPanelExpanded = false
+        overlayFailure = ""
         lastWebError = ""
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         createNotificationChannel()
         startForeground(NOTIF_ID, buildNotification())
         if (!Settings.canDrawOverlays(this)) { stopSelf(); return }
-        try { setupOverlays() } catch (e: Exception) { android.util.Log.e("Persona", "Overlay failed", e); stopSelf() }
+        try {
+            setupOverlays()
+            isOverlayReady = true
+        } catch (e: Exception) {
+            overlayFailure = e.toString().take(400)
+            android.util.Log.e("Persona", "Overlay failed", e)
+            stopSelf()
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -89,7 +105,7 @@ class FloatingChessService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (intent?.action == ACTION_EXPAND && ::panelView.isInitialized) expandPanel()
+        if (intent?.action == ACTION_EXPAND && isOverlayReady) expandPanel()
         return START_NOT_STICKY
     }
 
@@ -298,6 +314,7 @@ class FloatingChessService : Service() {
         if (bubbleView.parent != null) windowManager.removeView(bubbleView)
         if (panelView.parent == null) windowManager.addView(panelView, panelParams)
         isExpanded = true
+        isPanelExpanded = true
         if (!pageRequested) {
             pageRequested = true
             webView?.loadUrl("https://appassets.androidplatform.net/assets/minichess/index.html")
@@ -309,6 +326,7 @@ class FloatingChessService : Service() {
         if (panelView.parent != null) windowManager.removeView(panelView)
         if (bubbleView.parent == null) windowManager.addView(bubbleView, bubbleParams)
         isExpanded = false
+        isPanelExpanded = false
     }
 
     private fun createNotificationChannel() {
@@ -352,6 +370,8 @@ class FloatingChessService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         isRunning = false
+        isOverlayReady = false
+        isPanelExpanded = false
         isPageReady = false
         pageLoaded = false
         try {
