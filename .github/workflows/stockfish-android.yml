@@ -18,8 +18,8 @@ jobs:
       - name: Install SDK and pinned NDK
         run: |
           test -n "${ANDROID_HOME:-}" || { echo 'Android SDK missing on runner'; exit 1; }
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager 'platforms;android-34' 'build-tools;34.0.0' 'ndk;27.2.12479018'
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-34' 'build-tools;34.0.0' 'ndk;27.2.12479018'
       - name: Compile official Stockfish 17.1 with embedded NNUE networks
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
