@@ -1,11 +1,17 @@
 """Run the *official host build*, never fabricated UCI output. Usage: python3 tests/uci_smoke.py /path/to/stockfish"""
-import select
+import queue
+import threading
 import subprocess
 import sys
 import time
 
 p = subprocess.Popen([sys.argv[1]], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                      stderr=subprocess.STDOUT, text=True, bufsize=1)
+output = queue.Queue()
+def read_output():
+    for line in p.stdout:
+        output.put(line.strip())
+threading.Thread(target=read_output, daemon=True).start()
 
 def send(command):
     p.stdin.write(command + '\n')
@@ -15,9 +21,10 @@ def until(predicate, timeout=20):
     lines = []
     end = time.monotonic() + timeout
     while time.monotonic() < end:
-        if not select.select([p.stdout], [], [], max(0, end-time.monotonic()))[0]:
+        try:
+            line = output.get(timeout=max(0, end-time.monotonic()))
+        except queue.Empty:
             break
-        line = p.stdout.readline().strip()
         if not line:
             if p.poll() is not None:
                 break
