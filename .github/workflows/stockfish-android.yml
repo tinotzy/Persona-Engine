@@ -71,12 +71,18 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-34' 'build-tools;34.0.0'
       - name: Compile instrumentation APK
         run: ./gradlew --no-daemon assembleDebugAndroidTest
+      - name: Enable KVM for emulator runner
+        run: |
+          if test -e /dev/kvm; then sudo chmod 666 /dev/kvm; ls -l /dev/kvm; fi
+          df -h .
       - name: Run real x86_64 Stockfish and overlay on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           arch: x86_64
           target: google_apis
+          emulator-boot-timeout: 900
+          ram-size: 2048M
           script: |
             adb install apk/app-debug.apk
             adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk

@@ -86,3 +86,13 @@ instrumentation tests. CI compiles them, but they run on an emulator only for a
 manual `workflow_dispatch` of the Android workflow. A green host smoke test or
 compilation is *not* evidence of emulator/device runtime success. The emulator
 job must pass before claiming runtime validation.
+
+### Emulator attempt
+
+Manual Actions run `52372032698` successfully built APK/native binaries and
+compiled instrumentation tests, but its emulator job failed **before tests ran**:
+`Timeout waiting for emulator to boot` after the runner's default 600 seconds.
+This is not a passed Android runtime test. The workflow now grants `/dev/kvm`
+access and allows 900 seconds for boot on a subsequent manual run; if that
+also fails, test on a local emulator or physical device. CI success on PR
+`52372008077` verifies compilation and host UCI only.
