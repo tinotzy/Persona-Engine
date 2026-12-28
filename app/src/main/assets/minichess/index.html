@@ -17,6 +17,15 @@
         <div class="captured" id="top-captured"></div>
       </div>
 
+      <section class="editor-panel hidden" id="editor-panel" aria-label="Editor posisi">
+        <h3>Editor posisi</h3><p>Pilih bidak, kosong, atau ↔ untuk memindahkan; ketuk petak. Perbesar panel bila perlu.</p>
+        <div class="editor-palette" id="editor-palette"></div>
+        <label>Giliran <select id="editor-turn"><option value="w">Putih</option><option value="b">Hitam</option></select></label>
+        <fieldset><legend>Hak rokade</legend><label><input type="checkbox" data-castle="K">K</label><label><input type="checkbox" data-castle="Q">Q</label><label><input type="checkbox" data-castle="k">k</label><label><input type="checkbox" data-castle="q">q</label></fieldset>
+        <label>En passant <input id="editor-ep" placeholder="- atau e3" maxlength="2"></label>
+        <div id="editor-error" role="alert"></div>
+        <div class="btn-grid"><button id="editor-clear">Kosongkan papan</button><button id="editor-apply" class="primary">Terapkan</button><button id="editor-cancel">Batal</button></div>
+      </section>
       <div class="board-row">
         <div class="eval-bar" title="Evaluasi posisi">
           <div class="eval-fill" id="eval-fill"></div>
@@ -99,15 +108,6 @@
         <span>0 ms</span>
       </div>
 
-      <section class="editor-panel hidden" id="editor-panel" aria-label="Editor posisi">
-        <h3>Editor posisi</h3><p>Pilih bidak, lalu ketuk petak. Pilih kosong untuk menghapus; pindahkan bidak dengan memilihnya lalu ketuk tujuan.</p>
-        <div class="editor-palette" id="editor-palette"></div>
-        <label>Giliran <select id="editor-turn"><option value="w">Putih</option><option value="b">Hitam</option></select></label>
-        <fieldset><legend>Hak rokade</legend><label><input type="checkbox" data-castle="K">K</label><label><input type="checkbox" data-castle="Q">Q</label><label><input type="checkbox" data-castle="k">k</label><label><input type="checkbox" data-castle="q">q</label></fieldset>
-        <label>En passant <input id="editor-ep" placeholder="- atau e3" maxlength="2"></label>
-        <div id="editor-error" role="alert"></div>
-        <div class="btn-grid"><button id="editor-clear">Kosongkan papan</button><button id="editor-apply" class="primary">Terapkan</button><button id="editor-cancel">Batal</button></div>
-      </section>
       <div class="moves-panel"><div class="moves-header">Review · eval putih (cp)</div><svg id="eval-graph" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Grafik evaluasi Stockfish"></svg><div id="review-report"></div></div>
       <div class="moves-panel">
         <div class="moves-header">Riwayat Langkah</div>
