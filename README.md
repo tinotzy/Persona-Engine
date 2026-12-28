@@ -36,7 +36,7 @@ Use `node --test tests/*.test.mjs` to test rules/PGN/FEN/heuristics without Andr
 
 Accuracy = round(100 × exp(-max(0, mover-adjusted before CP − after CP) / 180)); mean accuracy is the arithmetic mean of classified moves. This is a heuristic retention metric, **not** Chess.com accuracy or win probability. Classification: Best if played UCI equals engine best at the before position; otherwise Book only for an exact reference position with <40 cp loss, Excellent <15 cp loss, Good <40, Inaccuracy <90, Mistake <180, Blunder ≥180. A known opening never hides a Mistake/Blunder. Mate/unknown positions are excluded. "Brilliant", "Great" and "Book" are intentionally not assigned without validated criteria.
 
-This sandbox has no JDK, Android SDK/NDK, emulator or device. **CI built the Android APK and native ARM64/ARMv7/x86_64 executables**, and JS tests passed both locally and in CI; Android x86_64 emulator installation, Stockfish search and overlay WebView initialization passed in manual run `52384210943`; physical phones/ARM execution remain unverified. The official build embeds the version-matched NNUE nets, but the Android test currently confirms successful native UCI search rather than inspecting the embedded net bytes on-device. The CI APK artifact can be downloaded from the Actions run (binary not committed). Review source is implemented but has not been device-verified; mate lines have no WDL estimate or classification. Full tactical threat search, game persistence, and deeper time/infinite UCI controls remain to be implemented. The WDL heuristic must not be interpreted as a measured real-world probability. Engine strength/depth/threads/hash are clamped for mobile safety. UI and overlay must be tested on an actual phone before release.
+This sandbox has no JDK, Android SDK/NDK, emulator or device. **CI built the Android APK and native ARM64/ARMv7/x86_64 executables**, and JS tests passed both locally and in CI; Android x86_64 emulator installation, Stockfish search and overlay WebView initialization passed in manual run `52384210943`; physical phones/ARM execution remain unverified. The official build embeds the version-matched NNUE nets, but the Android test currently confirms successful native UCI search rather than inspecting the embedded net bytes on-device. The CI APK artifact can be downloaded from [run 52385429861](https://github.com/tinotzy/Persona-Engine/actions/runs/52385429861) (binary not committed). Review source is implemented but has not been device-verified; mate lines have no WDL estimate or classification. Full tactical threat search, game persistence, and deeper time/infinite UCI controls remain to be implemented. The WDL heuristic must not be interpreted as a measured real-world probability. Engine strength/depth/threads/hash are clamped for mobile safety. UI and overlay must be tested on an actual phone before release.
 
 ## Progress (local evidence, 2026-12-28)
 
@@ -51,12 +51,12 @@ Percentages measure the requested scope **and verification**, not lines of code.
 | UCI communication | 85% | Host UCI + emulator x86_64 native search passed; UI bridge edge cases pending |
 | WDL percentage | 50% | Deterministic heuristic + JS tests; device presentation pending |
 | Move classification | 55% | Review adds forced/book only on verifiable evidence; device test pending |
-| MultiPV | 70% | UCI option/arrows and host test; stronger emulator assertion pending |
+| MultiPV | 80% | Two native PV lines verified on emulator; arrow UI not instrumented |
 | Advanced chess features | 70% | Editor, timeline, board insights implemented + Node tests |
 | PGN/FEN | 80% | Parser/serializer and strict editor FEN tests pass; Android UX pending |
-| Floating engine | 75% | Emulator permission, open and WebView module passed; move/resize behavior not instrumented |
+| Floating engine | 80% | Emulator permission, open and WebView module passed; move/resize behavior not instrumented |
 | UI/UX | 55% | Navigation, editor, arrows, context panels; Android usability pending |
-| Automated testing | 85% | 11 Node groups; CI Gradle/host UCI and 2 Android emulator tests passed |
+| Automated testing | 90% | 11 Node groups; CI Gradle/host UCI and 2 emulator tests passed; ARM/physical pending |
 | Android APK build | 90% | CI APK installed on x86_64 emulator; physical install pending |
 
 **Overall:** about **78%** of the full requested overhaul, not a release-ready build.
@@ -109,8 +109,10 @@ used a different debug signing key. The workflow now uploads both APKs built in
 the same job and installs that matching pair on the emulator. These failures
 must not be described as successful engine/overlay runtime tests.
 
-A later manual run [`52384210943`](https://github.com/tinotzy/Persona-Engine/actions/runs/52384210943)
-**passed both Android instrumented tests on an API 34 x86_64 emulator** after
+A later manual run [`52385429861`](https://github.com/tinotzy/Persona-Engine/actions/runs/52385429861)
+**passed both Android instrumented tests on an API 34 x86_64 emulator**, including
+legal Stockfish bestmove, two actual MultiPV lines, invalid-FEN rejection,
+overlay permission/service start and WebView chess module initialization, after
 replacing a panel header ImageButton that failed to inflate. This verifies
 native UCI search and that the overlay WebView's chess module initialized,
 not every button, move review, ARM device, or physical-device lifecycle case.
@@ -119,7 +121,7 @@ instrumentation APK. The previous failed attempts are retained above for audit.
 
 ### Install / manual Android checklist
 
-1. Download `persona-engine-debug-apk` from run `52384210943` (or a newer
+1. Download `persona-engine-debug-apk` from run `52385429861` (or a newer
    successful PR build), unzip it, and install `app-debug.apk` with `adb install`.
 2. Open Persona Engine, grant overlay permission in Android Settings, turn on
    the floating switch, tap the bubble to open the panel, and try a legal move.
@@ -129,3 +131,7 @@ instrumentation APK. The previous failed attempts are retained above for audit.
    Report ABI, Android version, and logcat if a native search or overlay fails.
 
 No physical-device test has been performed by this agent.
+
+The updated emulator run `52385429861` again passed with explicit assertions for
+MultiPV 1 and 2 and malformed FEN rejection. These are the latest **verified**
+Android runtime assertions; no ARM or physical-device result is implied.
