@@ -21,9 +21,9 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-34' 'build-tools;34.0.0' 'ndk;27.2.12479018'
       - name: Compile official Stockfish 17.1 with embedded NNUE networks
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
         run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          test -x "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang++"
           if ! scripts/build-stockfish.sh > /tmp/persona-native.log 2>&1; then
             { grep -iE "error|failed|not found|no rule|stop|cannot|invalid|warning" /tmp/persona-native.log | tail -12; tail -10 /tmp/persona-native.log; } | while IFS= read -r line; do echo "::error::${line}"; done
             exit 1
