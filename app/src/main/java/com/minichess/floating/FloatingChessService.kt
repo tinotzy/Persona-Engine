@@ -43,6 +43,8 @@ class FloatingChessService : Service() {
         @Volatile
         var isRunning: Boolean = false
             private set
+        @Volatile var isPageReady: Boolean = false
+            private set
     }
 
     private lateinit var windowManager: WindowManager
@@ -64,6 +66,7 @@ class FloatingChessService : Service() {
     override fun onCreate() {
         super.onCreate()
         isRunning = true
+        isPageReady = false
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         createNotificationChannel()
         startForeground(NOTIF_ID, buildNotification())
@@ -163,6 +166,9 @@ class FloatingChessService : Service() {
 
 
     private inner class StockfishBridge {
+        @JavascriptInterface
+        fun pageReady() { isPageReady = true }
+
         @JavascriptInterface
         fun analyze(id: Int, fen: String, depth: Int, multiPv: Int, threads: Int, hash: Int, skill: Int) {
             requestedId = id
@@ -303,6 +309,7 @@ class FloatingChessService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         isRunning = false
+        isPageReady = false
         try {
             if (::bubbleView.isInitialized && bubbleView.parent != null) {
                 windowManager.removeView(bubbleView)

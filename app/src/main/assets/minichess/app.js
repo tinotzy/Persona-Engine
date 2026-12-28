@@ -716,4 +716,5 @@ import {recognizeOpening} from './opening.mjs';
   renderMoves();
   updateStatus();
   updateEvalBar(null);
+  if (window.AndroidStockfish?.pageReady) AndroidStockfish.pageReady();
 })();
