@@ -25,7 +25,7 @@ jobs:
           ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
         run: |
           if ! scripts/build-stockfish.sh > /tmp/persona-native.log 2>&1; then
-            tail -30 /tmp/persona-native.log | while IFS= read -r line; do echo "::error::${line}"; done
+            { grep -iE "error|failed|not found|no rule|stop|cannot|invalid|warning" /tmp/persona-native.log | tail -12; tail -10 /tmp/persona-native.log; } | while IFS= read -r line; do echo "::error::${line}"; done
             exit 1
           fi
           tail -10 /tmp/persona-native.log
