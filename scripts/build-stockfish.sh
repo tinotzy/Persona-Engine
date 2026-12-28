@@ -13,7 +13,13 @@ test "$(git -C "$work" rev-parse HEAD)" = '03e27488f3d21d8ff4dbf3065603afa21dbd0
 export PATH="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH"
 for spec in 'arm64-v8a armv8' 'armeabi-v7a armv7-neon' 'x86_64 x86-64'; do
   read -r abi arch <<< "$spec"
-  (cd "$work/src" && make objclean && make -j2 build ARCH="$arch" COMP=ndk)
+  extra=()
+  # Stockfish 17.1 defaults to Android API 16 for armv7; NDK r27 only
+  # provides API 21+ wrappers. Our app minSdk is 26.
+  if [[ "$abi" == 'armeabi-v7a' ]]; then
+    extra=(CXX=armv7a-linux-androideabi21-clang++)
+  fi
+  (cd "$work/src" && make objclean && make -j2 build ARCH="$arch" COMP=ndk "${extra[@]}")
   out="$root/app/src/main/jniLibs/$abi/libstockfish.so"
   install -D -m 755 "$work/src/stockfish" "$out"
   file "$out"
