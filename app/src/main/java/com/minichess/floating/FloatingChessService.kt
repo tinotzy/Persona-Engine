@@ -23,6 +23,8 @@ import android.webkit.WebSettings
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebChromeClient
+import android.webkit.ConsoleMessage
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import androidx.webkit.WebViewAssetLoader
@@ -45,6 +47,10 @@ class FloatingChessService : Service() {
         var isRunning: Boolean = false
             private set
         @Volatile var isPageReady: Boolean = false
+            private set
+        @Volatile var pageLoaded: Boolean = false
+            private set
+        @Volatile var lastWebError: String = ""
             private set
     }
 
@@ -69,6 +75,8 @@ class FloatingChessService : Service() {
         super.onCreate()
         isRunning = true
         isPageReady = false
+        pageLoaded = false
+        lastWebError = ""
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         createNotificationChannel()
         startForeground(NOTIF_ID, buildNotification())
@@ -126,7 +134,24 @@ class FloatingChessService : Service() {
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this@FloatingChessService)).build()
+            webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(message: ConsoleMessage?): Boolean {
+                    if (message?.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                        lastWebError = "${message.sourceId()}:${message.lineNumber()} ${message.message()}".take(400)
+                        android.util.Log.e("PersonaWebView", lastWebError)
+                    }
+                    return super.onConsoleMessage(message)
+                }
+            }
             webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    pageLoaded = true
+                    super.onPageFinished(view, url)
+                }
+                override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: android.webkit.WebResourceError?) {
+                    if (request?.isForMainFrame == true) lastWebError = "Main page error: ${error?.description}".take(400)
+                    super.onReceivedError(view, request, error)
+                }
                 override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
                     val uri = request?.url ?: return null
                     val path = uri.path.orEmpty()
@@ -328,6 +353,7 @@ class FloatingChessService : Service() {
         super.onDestroy()
         isRunning = false
         isPageReady = false
+        pageLoaded = false
         try {
             if (::bubbleView.isInitialized && bubbleView.parent != null) {
                 windowManager.removeView(bubbleView)

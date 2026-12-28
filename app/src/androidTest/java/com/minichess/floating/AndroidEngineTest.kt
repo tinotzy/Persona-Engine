@@ -56,7 +56,7 @@ class AndroidEngineTest {
             })
             val pageDeadline = System.currentTimeMillis() + 10000
             while (!FloatingChessService.isPageReady && System.currentTimeMillis() < pageDeadline) Thread.sleep(100)
-            assertTrue("WebView chess module never initialized", FloatingChessService.isPageReady)
+            assertTrue("WebView module not ready; pageLoaded=${FloatingChessService.pageLoaded}; error=${FloatingChessService.lastWebError}", FloatingChessService.isPageReady)
             assertTrue("Overlay service stopped after loading", FloatingChessService.isRunning)
         } finally {
             app.stopService(intent)
