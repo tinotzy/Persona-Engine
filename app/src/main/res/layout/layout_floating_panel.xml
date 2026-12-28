@@ -24,32 +24,35 @@
             android:textSize="13sp"
             android:textStyle="bold" />
 
-        <ImageButton
+        <TextView
             android:id="@+id/btnMinimize"
             android:layout_width="34dp"
             android:layout_height="34dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:gravity="center"
             android:contentDescription="Minimize"
-            android:src="@android:drawable/ic_input_delete"
-            android:tint="@color/text_muted" />
+            android:text="−"
+            android:textColor="@color/text_muted"
+            android:textSize="24sp" />
 
-        <ImageButton
+        <TextView
             android:id="@+id/btnResize"
             android:layout_width="34dp"
             android:layout_height="34dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:gravity="center"
             android:contentDescription="Ubah ukuran panel"
-            android:src="@android:drawable/ic_menu_crop"
-            android:tint="@color/text_muted" />
+            android:text="↗"
+            android:textColor="@color/text_muted"
+            android:textSize="20sp" />
 
-        <ImageButton
+        <TextView
             android:id="@+id/btnClose"
             android:layout_width="34dp"
             android:layout_height="34dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:gravity="center"
             android:contentDescription="Matikan"
-            android:src="@android:drawable/ic_menu_close_clear_cancel"
-            android:tint="@color/danger_red" />
+            android:text="×"
+            android:textColor="@color/danger_red"
+            android:textSize="24sp" />
     </LinearLayout>
 
     <WebView

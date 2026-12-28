@@ -28,7 +28,6 @@ import android.webkit.ConsoleMessage
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import androidx.webkit.WebViewAssetLoader
-import android.widget.ImageButton
 import androidx.core.app.NotificationCompat
 import kotlin.math.abs
 import android.provider.Settings
@@ -191,15 +190,15 @@ class FloatingChessService : Service() {
         initializeStockfish()
 
         // Tombol Minimize ke bubble
-        panelView.findViewById<ImageButton>(R.id.btnMinimize).setOnClickListener {
+        panelView.findViewById<View>(R.id.btnMinimize).setOnClickListener {
             collapseToBubble()
         }
 
         // Tombol Tutup / Matikan Service (OFF)
-        panelView.findViewById<ImageButton>(R.id.btnClose).setOnClickListener {
+        panelView.findViewById<View>(R.id.btnClose).setOnClickListener {
             stopSelf()
         }
-        panelView.findViewById<ImageButton>(R.id.btnResize).setOnClickListener {
+        panelView.findViewById<View>(R.id.btnResize).setOnClickListener {
             val expanded = panelParams.width > (350 * density).toInt()
             panelParams.width = minOf(((if (expanded) 332 else 420) * density).toInt(), resources.displayMetrics.widthPixels - (16 * density).toInt())
             panelParams.height = minOf(((if (expanded) 460 else 620) * density).toInt(), resources.displayMetrics.heightPixels - (80 * density).toInt())
