@@ -83,23 +83,4 @@ jobs:
           target: google_apis
           emulator-boot-timeout: 900
           ram-size: 2048M
-          script: |
-            adb devices -l
-            if ! adb install apk/app-debug.apk > /tmp/persona-install.log 2>&1; then
-              echo "::error::App install failed: $(tail -5 /tmp/persona-install.log | tr '\n' ' ')"
-              exit 1
-            fi
-            if ! adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk > /tmp/persona-test-install.log 2>&1; then
-              echo "::error::Test APK install failed: $(tail -5 /tmp/persona-test-install.log | tr '\n' ' ')"
-              exit 1
-            fi
-            if ! adb shell appops set com.minichess.floating SYSTEM_ALERT_WINDOW allow > /tmp/persona-appops.log 2>&1; then
-              echo "::error::Overlay permission failed: $(tail -5 /tmp/persona-appops.log | tr '\n' ' ')"
-              exit 1
-            fi
-            adb shell am instrument -w -r com.minichess.floating.test/androidx.test.runner.AndroidJUnitRunner > /tmp/persona-instrument.log 2>&1 || true
-            cat /tmp/persona-instrument.log
-            if ! grep -Eq '^OK \(2 tests?\)' /tmp/persona-instrument.log; then
-              echo "::error::Instrumentation did not pass: $(tail -20 /tmp/persona-instrument.log | tr '\n' ' ')"
-              exit 1
-            fi
+          script: bash scripts/emulator-smoke.sh

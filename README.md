@@ -94,3 +94,10 @@ This is not a passed Android runtime test. The workflow now grants `/dev/kvm`
 access and allows 900 seconds for boot on a subsequent manual run; if that
 also fails, test on a local emulator or physical device. CI success on PR
 `52372008077` verifies compilation and host UCI only.
+
+The second manual attempt (`52374912971`) also failed before producing
+instrumentation results: the emulator action executes each *inline script line*
+as a separate `sh -c` command, so a multi-line `if` block caused a shell
+syntax error (exit 2). The ADB checks now live in the single invoked
+`scripts/emulator-smoke.sh`; the next manual run will distinguish installation
+failures from test failures in Actions annotations.
