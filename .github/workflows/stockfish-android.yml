@@ -2,7 +2,7 @@ name: Android APK and official Stockfish
 on:
   workflow_dispatch:
   push:
-    branches: [main, 'arena/**']
+    branches: [main]
   pull_request:
 permissions:
   contents: read

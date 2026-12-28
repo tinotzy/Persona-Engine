@@ -21,7 +21,7 @@ The branch base contained **only** a README; the archive referenced by it was ab
 
 `./scripts/build-stockfish.sh` clones **official-stockfish/Stockfish** tag `sf_17.1`, verifies commit `03e27488f3d21d8ff4dbf3065603afa21dbd0ef3`, downloads its two matching NNUE nets through Stockfish's `make net` (SHA256-prefix validated), and cross-compiles with NDK 27.2.12479018 for arm64-v8a, armeabi-v7a and x86_64. Stockfish embeds both nets into its executable (`incbin`); there are no separate runtime assets. Executables are installed as `libstockfish.so` in ABI-specific `jniLibs` for Android extraction to `nativeLibraryDir`. They are **not** JNI shared libraries; Android launches them via `ProcessBuilder`. `useLegacyPackaging` ensures extraction. No binaries are currently committed. Do not distribute the app without the corresponding Stockfish GPL-3.0-or-later source/license and the chess.js license.
 
-GitHub Actions `.github/workflows/stockfish-android.yml` builds native engines, validates ELF architectures, runs JS tests and Gradle tests, builds and uploads an APK artifact. The binary/NNUE path has **not yet been executed or validated on a real Android device**. If packaging/execution fails, the app reports an engine error rather than inventing analysis. Consult the workflow logs for build failures.
+GitHub Actions `.github/workflows/stockfish-android.yml` builds native engines, validates ELF architectures, runs JS tests and Gradle tests, builds and uploads an APK artifact. The official native cross-build and `assembleDebug` succeeded on GitHub Actions run `52366282915`; the binary/NNUE path has **not been validated on a real Android device**. A host UCI/NNUE smoke test was added subsequently and awaits a green run. If packaging/execution fails, the app reports an engine error rather than inventing analysis. Consult the workflow logs for build failures.
 
 ## Build / install
 
@@ -36,7 +36,7 @@ Use `node --test tests/*.test.mjs` to test rules/PGN/FEN/heuristics without Andr
 
 Accuracy = round(100 × exp(-max(0, mover-adjusted before CP − after CP) / 180)); mean accuracy is the arithmetic mean of classified moves. This is a heuristic retention metric, **not** Chess.com accuracy or win probability. Classification: Best if played UCI equals engine best at the before position; otherwise Excellent <15 cp loss, Good <40, Inaccuracy <90, Mistake <180, Blunder ≥180. Mate/unknown positions are excluded. "Brilliant", "Great" and "Book" are intentionally not assigned without validated criteria.
 
-This sandbox has no JDK, Android SDK/NDK, emulator or device: **Gradle/Kotlin/APK/native build and overlay runtime remain unverified here**. JS tests pass locally. No claim of running NNUE is made. Review source is implemented but has not been device-verified; mate lines have no WDL estimate or classification. Arrows, threat detection, opening recognition, redo, setup editor, save/load and deeper time/infinite UCI controls remain to be implemented. The WDL heuristic must not be interpreted as a measured real-world probability. Engine strength/depth/threads/hash are clamped for mobile safety. UI and overlay must be tested on an actual phone before release.
+This sandbox has no JDK, Android SDK/NDK, emulator or device. **CI built the Android APK and native ARM64/ARMv7/x86_64 executables**, and JS tests passed both locally and in CI; Android installation, overlay behavior and execution of Stockfish on a device remain unverified. No claim of running Android NNUE is made. The CI APK artifact can be downloaded from the Actions run (binary not committed). Review source is implemented but has not been device-verified; mate lines have no WDL estimate or classification. Arrows, threat detection, opening recognition, redo, setup editor, save/load and deeper time/infinite UCI controls remain to be implemented. The WDL heuristic must not be interpreted as a measured real-world probability. Engine strength/depth/threads/hash are clamped for mobile safety. UI and overlay must be tested on an actual phone before release.
 
 ## Progress (local evidence, 2026-12-28)
 
@@ -46,9 +46,9 @@ Percentages measure the requested scope **and verification**, not lines of code.
 | --- | ---: | --- |
 | Repository audit | 100% | Base tree and remote archive inspected |
 | Project structure repair | 65% | Restored sources and wrapper; Gradle not executable here |
-| Stockfish source integration | 45% | Pinned NDK build script/CI, binary not built here |
-| NNUE integration | 30% | Official embedded-net build recipe; not run |
-| UCI communication | 55% | Background bridge implemented; device protocol test pending |
+| Stockfish source integration | 70% | CI cross-built 3 ABIs; Android execution unverified |
+| NNUE integration | 65% | CI compiled embedded official nets; device loading unverified |
+| UCI communication | 55% | Background bridge; host smoke test pending CI, device test pending |
 | WDL percentage | 50% | Deterministic heuristic + JS tests; device presentation pending |
 | Move classification | 45% | Tested helper used by review; native/device verification pending |
 | MultiPV | 45% | UCI option/parsing/display, native test pending |
@@ -56,7 +56,7 @@ Percentages measure the requested scope **and verification**, not lines of code.
 | PGN/FEN | 70% | Parser/serializer tests pass; Android clipboard UX pending |
 | Floating engine | 45% | Service source preserved/improved; device test pending |
 | UI/UX | 40% | Existing board, settings and graph controls; usability test pending |
-| Automated testing | 35% | 5 Node test groups and XML parse pass; Kotlin/device tests pending |
-| Android APK build | 0% | JDK/SDK/NDK unavailable here; CI unrun |
+| Automated testing | 60% | 5 Node groups + CI Gradle passed; host UCI/device tests pending |
+| Android APK build | 80% | CI debug APK artifact exists; device install unverified |
 
-**Overall:** about **43%** of the full requested overhaul, not a release-ready build.
+**Overall:** about **60%** of the full requested overhaul, not a release-ready build.
