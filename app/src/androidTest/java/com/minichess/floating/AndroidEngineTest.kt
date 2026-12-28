@@ -11,6 +11,7 @@ import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.ConcurrentHashMap
 
 /** Requires an emulator/device with the compiled ABI engine installed. Never a fake process. */
 @RunWith(AndroidJUnit4::class)
@@ -23,8 +24,12 @@ class AndroidEngineTest {
         val best = AtomicReference<String?>(null)
         val error = AtomicReference<String?>(null)
         val done = CountDownLatch(1)
+        val variations = ConcurrentHashMap.newKeySet<Int>()
         val engine = StockfishUciEngine(binary,
-            onInfo = { _, _ -> },
+            onInfo = { id, info ->
+                if (id == 1 && info.optInt("depth") >= 1 && info.optString("pv").isNotBlank())
+                    variations.add(info.optInt("multipv"))
+            },
             onBestMove = { _, move -> best.set(move); done.countDown() },
             onError = { message -> error.set(message); done.countDown() })
         try {
@@ -37,6 +42,11 @@ class AndroidEngineTest {
             val legal = ('a'..'h').flatMap { f -> listOf("${f}2${f}3", "${f}2${f}4") } +
                 listOf("b1a3", "b1c3", "g1f3", "g1h3")
             assertTrue("Illegal initial move: $move", move in legal)
+            assertTrue("MultiPV lines missing: $variations", 1 in variations && 2 in variations)
+            try {
+                engine.analyze(3, "invalid fen", 4, 1, 1, 16, 20)
+                fail("Malformed FEN was accepted")
+            } catch (_: IllegalArgumentException) { /* Validated before UCI position command. */ }
             engine.analyze(2, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", 14, 1, 1, 16, 20)
             engine.stopSearch()
         } finally { engine.close() }
