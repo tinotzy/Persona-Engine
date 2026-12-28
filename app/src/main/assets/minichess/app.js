@@ -155,8 +155,8 @@ import {recognizeOpening} from './opening.mjs';
     if(!endgameEl.hidden) endgameEl.textContent=`Endgame (perkiraan fase dari materi): P/H ${info.material.w}/${info.material.b}; jarak raja ke pusat ${info.kingCenterDistance.w}/${info.kingCenterDistance.b}; pion di rank promosi terdekat ${[...info.pawnPush.w,...info.pawnPush.b].join(', ')||'tidak ada'}. Evaluasi menang/remis/kalah menunggu engine.`;
     document.getElementById('insights').textContent =
       `Materi P/H: ${info.material.w}/${info.material.b} (P=1 N/B=3 R=5 Q=9). `+
-      `Bidak diserang: ${attacked.length ? attacked.join(', ') : 'tidak ada'}. `+
-      `Bidak tanpa pelindung: ${info.undefended.map(p=>p.square).join(', ') || 'tidak ada'} (belum tentu ancaman). `+
+      `Petak bidak yang diserang secara geometris: ${attacked.length ? attacked.join(', ') : 'tidak ada'}. `+
+      `Bidak tanpa pelindung geometris: ${info.undefended.map(p=>p.square).join(', ') || 'tidak ada'} (bidak terpin dapat mengubah legalitas). `+
       `Langkah legal yang memberi skak: ${info.checks}; skakmat langsung: ${info.mates}. `+
       `Pion di rank 7/2: ${[...info.pawnPush.w,...info.pawnPush.b].join(', ') || 'tidak ada'}. `+
       `Fase: ${info.phase}. Ini fakta papan, bukan prediksi menang dari engine.`;

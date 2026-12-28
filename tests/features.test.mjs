@@ -54,7 +54,8 @@ test('move classifications respect black perspective and evidence-based labels',
   assert.equal(classifyReviewedMove(base).label,'Blunder');
   assert.equal(classifyReviewedMove({...base,afterCp:-130}).loss,0);
   assert.equal(classifyReviewedMove({...base,legalCount:1}).label,'Forced');
-  assert.equal(classifyReviewedMove({...base,opening:'A00'}).label,'Book');
+  assert.equal(classifyReviewedMove({...base,afterCp:-130,opening:'A00'}).label,'Book');
+  assert.equal(classifyReviewedMove({...base,opening:'A00'}).label,'Blunder');
   assert.equal(classifyReviewedMove({...base,played:base.best,opening:null}).label,'Best');
   assert.equal(classifyReviewedMove({...base,beforeCp:null}),null);
   for(const cp of [-1000,-1,0,1,1000]){ const r=wdl(cp);assert.equal(r.win+r.draw+r.loss,100); }

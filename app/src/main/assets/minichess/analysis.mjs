@@ -25,7 +25,7 @@ export function classifyReviewedMove({beforeCp,afterCp,mover,played,best,legalCo
   const quality = classify(beforeCp,afterCp,mover);
   if (legalCount === 1) {
     quality.label = 'Forced'; quality.reason = 'Satu-satunya langkah legal';
-  } else if (opening) {
+  } else if (opening && quality.loss < 40) {
     quality.label = 'Book'; quality.reason = `Posisi tercatat dalam referensi ${opening}; bukan jaminan langkah terbaik`;
   } else if (played === best) {
     quality.label = 'Best'; quality.reason = 'Sama dengan rekomendasi Stockfish pada posisi sebelumnya';

@@ -34,7 +34,7 @@ Use `node --test tests/*.test.mjs` to test rules/PGN/FEN/heuristics without Andr
 
 ## Known limitations / verification
 
-Accuracy = round(100 × exp(-max(0, mover-adjusted before CP − after CP) / 180)); mean accuracy is the arithmetic mean of classified moves. This is a heuristic retention metric, **not** Chess.com accuracy or win probability. Classification: Best if played UCI equals engine best at the before position; otherwise Excellent <15 cp loss, Good <40, Inaccuracy <90, Mistake <180, Blunder ≥180. Mate/unknown positions are excluded. "Brilliant", "Great" and "Book" are intentionally not assigned without validated criteria.
+Accuracy = round(100 × exp(-max(0, mover-adjusted before CP − after CP) / 180)); mean accuracy is the arithmetic mean of classified moves. This is a heuristic retention metric, **not** Chess.com accuracy or win probability. Classification: Best if played UCI equals engine best at the before position; otherwise Book only for an exact reference position with <40 cp loss, Excellent <15 cp loss, Good <40, Inaccuracy <90, Mistake <180, Blunder ≥180. A known opening never hides a Mistake/Blunder. Mate/unknown positions are excluded. "Brilliant", "Great" and "Book" are intentionally not assigned without validated criteria.
 
 This sandbox has no JDK, Android SDK/NDK, emulator or device. **CI built the Android APK and native ARM64/ARMv7/x86_64 executables**, and JS tests passed both locally and in CI; Android installation, overlay behavior and execution of Stockfish on a device remain unverified. No claim of running Android NNUE is made. The CI APK artifact can be downloaded from the Actions run (binary not committed). Review source is implemented but has not been device-verified; mate lines have no WDL estimate or classification. Full tactical threat search, game persistence, and deeper time/infinite UCI controls remain to be implemented. The WDL heuristic must not be interpreted as a measured real-world probability. Engine strength/depth/threads/hash are clamped for mobile safety. UI and overlay must be tested on an actual phone before release.
 
@@ -74,9 +74,7 @@ clears stale arrows and displays an unknown evaluation until a matching result
 is available. "Lanjut Bot" explicitly resumes the engine when it is its turn.
 
 MultiPV arrows represent only legal first PV moves at the *current* FEN. They
-rotate on board flip and can be disabled. Board insights show directly computed
-attack/defense, material, one-ply legal checks and immediate mates; an attacked
-piece is not necessarily lost. Endgame phase is a material heuristic and the
+rotate on board flip and can be disabled. Board insights show geometrical attack/defense (pinned attackers may not have a legal capture), material, one-ply legal checks and immediate mates; an attacked piece is not necessarily lost. Endgame phase is a material heuristic and the
 outcome is never inferred from material alone. Opening names require an exact
 position in the pinned Lichess CC0 opening database; otherwise the UI says
 "Unknown Opening". See `scripts/README-openings.md` for provenance.
