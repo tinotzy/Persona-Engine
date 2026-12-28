@@ -52,6 +52,7 @@ jobs:
 
   emulator-smoke:
     if: github.event_name == 'workflow_dispatch'
+    timeout-minutes: 20
     needs: android
     runs-on: ubuntu-24.04
     steps:

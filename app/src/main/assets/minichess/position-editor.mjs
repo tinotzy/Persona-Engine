@@ -18,7 +18,11 @@ export class PositionEditor {
     if (piece !== null && !validPiece.test(piece)) throw Error('Bidak tidak valid');
     this.board[square] = piece;
   }
-  move(from, to) { const piece = this.board[from]; this.place(to, piece); this.place(from, null); }
+  move(from, to) {
+    if (!this.board[from]) throw Error('Petak asal tidak berisi bidak');
+    if (from === to) return;
+    const piece = this.board[from]; this.place(to, piece); this.place(from, null);
+  }
   toFen() {
     let rows = [];
     for (let r = 0; r < 8; r++) {

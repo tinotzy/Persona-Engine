@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {classifyReviewedMove,wdl} from '../app/src/main/assets/minichess/analysis.mjs';
 import {ChessGame,algebraicToSq} from '../app/src/main/assets/minichess/rules.mjs';
 import {PositionEditor,validatePosition} from '../app/src/main/assets/minichess/position-editor.mjs';
 import {arrowGeometry,candidateArrows} from '../app/src/main/assets/minichess/arrows.mjs';
@@ -20,6 +21,7 @@ test('undo, redo, jump and branch discard keep FEN/SAN',()=>{
 });
 test('editor validates kings, pawn, rights, ep and roundtrip',()=>{
   const e=new PositionEditor(START);assert.equal(e.validate(),START);
+  assert.throws(()=>e.move(algebraicToSq('e4'),algebraicToSq('a5')),/Petak asal/);
   e.place(algebraicToSq('e4'),'P');e.place(algebraicToSq('e2'),null);
   e.turn='b';e.ep='e3';assert.equal(e.validate(),e.toFen());
   e.place(algebraicToSq('e4'),null);assert.throws(()=>e.validate(),/En passant/);
@@ -45,4 +47,15 @@ test('opening database exact position, unknown never guessed',()=>{
   const g=new ChessGame();play(g,'e2','e4');
   assert.equal(recognizeOpening(g.getFEN(),data)?.name,'King\'s Pawn Game');
   assert.equal(recognizeOpening('4k3/8/8/8/8/8/8/4K3 w - - 0 1',data),null);
+});
+
+test('move classifications respect black perspective and evidence-based labels',()=>{
+  const base={beforeCp:-120,afterCp:100,mover:'b',played:'a7a6',best:'g8f6',legalCount:20,opening:null};
+  assert.equal(classifyReviewedMove(base).label,'Blunder');
+  assert.equal(classifyReviewedMove({...base,afterCp:-130}).loss,0);
+  assert.equal(classifyReviewedMove({...base,legalCount:1}).label,'Forced');
+  assert.equal(classifyReviewedMove({...base,opening:'A00'}).label,'Book');
+  assert.equal(classifyReviewedMove({...base,played:base.best,opening:null}).label,'Best');
+  assert.equal(classifyReviewedMove({...base,beforeCp:null}),null);
+  for(const cp of [-1000,-1,0,1,1000]){ const r=wdl(cp);assert.equal(r.win+r.draw+r.loss,100); }
 });

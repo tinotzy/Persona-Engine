@@ -18,3 +18,19 @@ export function classify(beforeCp, afterCp, mover) {
   const accuracy = Math.round(100 * Math.exp(-loss / 180));
   return {label,loss,accuracy,reason:`${loss} cp lost from the mover's perspective`};
 }
+// Only evidence-backed special labels. Book means exact recorded position, not
+// engine approval; brilliant/great intentionally require criteria not implemented.
+export function classifyReviewedMove({beforeCp,afterCp,mover,played,best,legalCount,opening}) {
+  if (!Number.isFinite(beforeCp) || !Number.isFinite(afterCp)) return null;
+  const quality = classify(beforeCp,afterCp,mover);
+  if (legalCount === 1) {
+    quality.label = 'Forced'; quality.reason = 'Satu-satunya langkah legal';
+  } else if (opening) {
+    quality.label = 'Book'; quality.reason = `Posisi tercatat dalam referensi ${opening}; bukan jaminan langkah terbaik`;
+  } else if (played === best) {
+    quality.label = 'Best'; quality.reason = 'Sama dengan rekomendasi Stockfish pada posisi sebelumnya';
+  } else if (quality.label === 'Best/Excellent') {
+    quality.label = 'Excellent';
+  }
+  return quality;
+}

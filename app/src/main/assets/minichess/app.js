@@ -1,5 +1,5 @@
 import {WHITE, BLACK, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING, sqToAlgebraic, ChessGame} from './rules.mjs';
-import {classify, wdl} from './analysis.mjs';
+import {classifyReviewedMove, wdl} from './analysis.mjs';
 import {PositionEditor, validatePosition} from './position-editor.mjs';
 import {candidateArrows} from './arrows.mjs';
 import {boardInsights} from './insights.mjs';
@@ -219,6 +219,7 @@ import {recognizeOpening} from './opening.mjs';
           delete boardEl.dataset.dragFrom;
           if (from === idx || !Number.isInteger(from)) return;
           if (editor) {
+            if (!editor.board[from]) return;
             editor.move(from,idx); editorFrom=-1; boardEl.dataset.skipClick=String(idx); renderBoard(); return;
           }
           const source = game.board[from];
@@ -431,13 +432,9 @@ import {recognizeOpening} from './opening.mjs';
     let result = {move:m.san,color:m.color,beforeCp,afterCp,best:review.best,played:m.lan,
       before:beforeCp === null ? null : wdl(beforeCp),after:afterCp === null ? null : wdl(afterCp)};
     if (beforeCp !== null && afterCp !== null) {
-      const quality = classify(beforeCp, afterCp, m.color);
       const legalCount = new ChessGame(m.before).getLegalMoves().length;
-      const known = recognizeOpening(m.after, openingData);
-      if (legalCount === 1) { quality.label = 'Forced'; quality.reason = 'Satu-satunya langkah legal'; }
-      else if (known && review.index < 20) { quality.label = 'Book'; quality.reason = `Posisi tercatat dalam referensi ${known.eco}; bukan jaminan langkah terbaik`; }
-      else if (review.best === m.lan) { quality.label = 'Best'; quality.reason = 'Sama dengan rekomendasi Stockfish pada posisi sebelumnya'; }
-      else if (quality.label === 'Best/Excellent') quality.label = 'Excellent';
+      const known = review.index < 20 ? recognizeOpening(m.after, openingData) : null;
+      const quality = classifyReviewedMove({beforeCp,afterCp,mover:m.color,played:m.lan,best:review.best,legalCount,opening:known?.eco});
       result = {...result,...quality};
     }
     result.beforeFen = m.before; result.afterFen = m.after; result.depth = activeInfo?.depth ?? null;
@@ -530,7 +527,10 @@ import {recognizeOpening} from './opening.mjs';
   function handleSquareClick(sq) {
     if (editor) {
       if (editorFrom >= 0 && editorFrom !== sq) { editor.move(editorFrom, sq); editorFrom = -1; }
-      else if (editorPiece === 'move') { editorFrom = sq; renderBoard(); return; }
+      else if (editorPiece === 'move') {
+        if (!editor.board[sq]) {document.getElementById('editor-error').textContent='Pilih petak yang berisi bidak'; return;}
+        editorFrom = sq; renderBoard(); return;
+      }
       else editor.place(sq, editorPiece);
       document.getElementById('editor-error').textContent = '';
       renderBoard(); return;
