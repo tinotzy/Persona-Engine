@@ -50,6 +50,10 @@ class AndroidEngineTest {
             val deadline = System.currentTimeMillis() + 8000
             while (!FloatingChessService.isRunning && System.currentTimeMillis() < deadline) Thread.sleep(100)
             assertTrue("Overlay service did not start", FloatingChessService.isRunning)
+            // The bubble intentionally keeps the WebView idle until the panel opens.
+            app.startService(Intent(app, FloatingChessService::class.java).apply {
+                action = FloatingChessService.ACTION_EXPAND
+            })
             val pageDeadline = System.currentTimeMillis() + 10000
             while (!FloatingChessService.isPageReady && System.currentTimeMillis() < pageDeadline) Thread.sleep(100)
             assertTrue("WebView chess module never initialized", FloatingChessService.isPageReady)

@@ -37,6 +37,7 @@ class FloatingChessService : Service() {
 
     companion object {
         const val ACTION_STOP = "com.minichess.floating.ACTION_STOP"
+        const val ACTION_EXPAND = "com.minichess.floating.ACTION_EXPAND"
         private const val CHANNEL_ID = "minichess_floating_channel"
         private const val NOTIF_ID = 1001
 
@@ -54,6 +55,7 @@ class FloatingChessService : Service() {
     private lateinit var panelParams: WindowManager.LayoutParams
     private var webView: WebView? = null
     private var isExpanded = false
+    private var pageRequested = false
     private val mainHandler = Handler(Looper.getMainLooper())
     private var stockfish: StockfishUciEngine? = null
     private val engineWorker = Executors.newSingleThreadExecutor()
@@ -79,6 +81,7 @@ class FloatingChessService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        if (intent?.action == ACTION_EXPAND && ::panelView.isInitialized) expandPanel()
         return START_NOT_STICKY
     }
 
@@ -124,13 +127,24 @@ class FloatingChessService : Service() {
             settings.allowContentAccess = false
             val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this@FloatingChessService)).build()
             webViewClient = object : WebViewClient() {
-                override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? =
-                    request?.let { loader.shouldInterceptRequest(it.url) }
+                override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                    val uri = request?.url ?: return null
+                    val path = uri.path.orEmpty()
+                    // Some Android WebView versions do not know the .mjs MIME type.
+                    // ES modules require a JavaScript MIME type, not text/plain.
+                    if (uri.host == "appassets.androidplatform.net" && path.startsWith("/assets/minichess/") &&
+                        path.endsWith(".mjs") && !path.contains("..")) {
+                        return try {
+                            WebResourceResponse("text/javascript", "UTF-8",
+                                assets.open(path.removePrefix("/assets/")))
+                        } catch (_: Exception) { null }
+                    }
+                    return loader.shouldInterceptRequest(uri)
+                }
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean =
                     request?.url?.host != "appassets.androidplatform.net"
             }
             addJavascriptInterface(StockfishBridge(), "AndroidStockfish")
-            loadUrl("https://appassets.androidplatform.net/assets/minichess/index.html")
         }
 
         initializeStockfish()
@@ -259,6 +273,10 @@ class FloatingChessService : Service() {
         if (bubbleView.parent != null) windowManager.removeView(bubbleView)
         if (panelView.parent == null) windowManager.addView(panelView, panelParams)
         isExpanded = true
+        if (!pageRequested) {
+            pageRequested = true
+            webView?.loadUrl("https://appassets.androidplatform.net/assets/minichess/index.html")
+        }
     }
 
     private fun collapseToBubble() {
