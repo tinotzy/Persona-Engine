@@ -29,6 +29,16 @@ jobs:
             exit 1
           fi
           tail -10 /tmp/persona-native.log
+      - name: Test official Stockfish UCI and embedded NNUE on host
+        run: |
+          # The same pinned source and verified nets were used for all Android binaries.
+          cd "$RUNNER_TEMP/persona-stockfish-17.1/src"
+          make objclean
+          make -j2 build ARCH=x86-64 COMP=clang > /tmp/persona-host.log 2>&1 || {
+            tail -30 /tmp/persona-host.log
+            exit 1
+          }
+          python3 "$GITHUB_WORKSPACE/tests/uci_smoke.py" ./stockfish
       - name: Rule and analysis tests
         run: node --test tests/*.test.mjs
       - name: Build and unit tests
