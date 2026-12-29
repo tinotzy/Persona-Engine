@@ -23,6 +23,37 @@ The branch base contained **only** a README; the archive referenced by it was ab
 
 GitHub Actions `.github/workflows/stockfish-android.yml` builds native engines, validates ELF architectures, runs JS tests and Gradle tests, builds and uploads an APK artifact. The official native cross-build and `assembleDebug` succeeded on GitHub Actions run `52385429861`; the **x86_64 Android emulator** installed the APK and passed native search and overlay WebView initialization instrumentation. **ARM devices and physical phones remain untested.** The same CI run also passed an official Stockfish host UCI smoke test (initialization, NNUE load, MultiPV, FEN, depth search and stop). If packaging/execution fails, the app reports an engine error rather than inventing analysis. Consult the workflow logs for build failures.
 
+## Direct Android APK preview (PR #1, not production)
+
+For a user-facing `.apk`, run the workflow manually on this PR branch with
+`publish_release=true`. After the Android build and **same-run x86_64 emulator**
+pass, CI verifies the APK ZIP structure (`unzip -tq`), Android debug signature
+(`apksigner verify`), and packaged native binaries for all three ABIs. It
+checks the build commit and APK SHA-256 after downloading the build artifact,
+then publishes the `.apk` and `.apk.sha256` as **prerelease assets** targeting
+that exact commit. The publish job downloads the public release APK back and
+compares its bytes and SHA-256 before it can pass. This does not alter `main`
+or mark the release as production.
+
+Download the `.apk` asset **directly** from the prerelease page, not the
+GitHub Actions artifact ZIP and not GitHub's automatic "Source code (zip)".
+Compare the APK with its matching `.sha256` asset using
+`sha256sum -c persona-engine-pr1-<commit>.apk.sha256` on a computer, or
+calculate SHA-256 in a trusted Android file manager and compare the 64-digit
+hex digest. Then install the APK through Android's package installer or
+`adb install persona-engine-pr1-<commit>.apk`. Enable installation from your
+browser/file manager if Android asks. The signature is the CI debug key;
+upgrades from differently signed builds may require uninstalling the old app
+(which removes its data). Do not install if the checksum does not match.
+
+An Android "Kesalahan Data" / invalid stored block while extracting an Actions
+artifact does **not** by itself prove the internal APK is corrupt: a truncated
+artifact ZIP/download can cause it. The old artifact ZIP could not be
+independently downloaded in this sandbox, so its root cause is undetermined.
+CI's same-run emulator successfully installed the old APK, but the direct
+prerelease and its re-download verification provide a separate distribution
+path. The verified direct URL and digest are listed in PR #1 after publishing.
+
 ## Build / install
 
 1. Install JDK 17, Android SDK platform 34/build-tools 34, NDK 27.2.12479018; set `ANDROID_NDK_HOME` and `ANDROID_HOME`.

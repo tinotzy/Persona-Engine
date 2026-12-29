@@ -1,6 +1,12 @@
 name: Android APK and official Stockfish
 on:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Publish a PR preview APK prerelease after successful emulator validation'
+        type: boolean
+        required: false
+        default: false
   push:
     branches: [main]
   pull_request:
@@ -45,10 +51,19 @@ jobs:
         run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
       - name: Compile Android instrumentation tests (no device)
         run: ./gradlew --no-daemon assembleDebugAndroidTest
-      - name: Record APK provenance
+      - name: Verify APK structure, signing and provenance before upload
         run: |
+          set -euo pipefail
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$apk"
+          unzip -tq "$apk"
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs "$apk"
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            unzip -Z1 "$apk" | grep -Fx "lib/$abi/libstockfish.so"
+          done
           printf '%s\n' "$GITHUB_SHA" > app/build/outputs/apk/debug/source-commit.txt
           (cd app/build/outputs/apk/debug && sha256sum app-debug.apk > app-debug.apk.sha256)
+          cat app/build/outputs/apk/debug/app-debug.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: persona-engine-debug-apk
@@ -94,3 +109,40 @@ jobs:
           emulator-boot-timeout: 900
           ram-size: 2048M
           script: bash scripts/emulator-smoke.sh
+
+  publish-preview-apk:
+    # Publishing is opt-in, from this PR branch only, after same-run emulator success.
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true && github.ref == 'refs/heads/arena/127a55a4-persona-engine'
+    needs: [android, emulator-smoke]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: persona-engine-debug-apk
+          path: apk
+      - name: Verify downloaded artifact and publish direct prerelease APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(cat apk/source-commit.txt)" = "$GITHUB_SHA"
+          (cd apk && sha256sum -c app-debug.apk.sha256)
+          unzip -tq apk/app-debug.apk
+          short="${GITHUB_SHA:0:12}"
+          tag="persona-pr1-$short"
+          asset="persona-engine-pr1-$short.apk"
+          cp apk/app-debug.apk "$asset"
+          sha256sum "$asset" > "$asset.sha256"
+          gh release create "$tag" "$asset" "$asset.sha256" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Persona Engine PR #1 preview $short" \
+            --notes "Debug preview APK built and x86_64 emulator-tested from commit $GITHUB_SHA in run $GITHUB_RUN_ID. Not a production release; ARM physical device not tested. Download the .apk directly and verify its .sha256 asset."
+          mkdir release-check
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" \
+            --pattern "$asset" --dir release-check
+          cmp "$asset" "release-check/$asset"
+          (cd release-check && sha256sum -c "../$asset.sha256")
+          echo "::notice::Verified direct APK: https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$asset"
+          cat "$asset.sha256"
