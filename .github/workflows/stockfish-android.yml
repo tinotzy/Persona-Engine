@@ -7,6 +7,11 @@ on:
         type: boolean
         required: false
         default: false
+      arm64_emulator:
+        description: 'Try ARM64 emulator (software emulation may be unavailable/slow on x86 runner)'
+        type: boolean
+        required: false
+        default: false
   push:
     branches: [main]
   pull_request:
@@ -51,16 +56,11 @@ jobs:
         run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
       - name: Compile Android instrumentation tests (no device)
         run: ./gradlew --no-daemon assembleDebugAndroidTest
-      - name: Verify APK structure, signing and provenance before upload
+      - name: Inspect final merged APK metadata, ELF and signature
+        run: bash scripts/apk-diagnostics.sh app/build/outputs/apk/debug/app-debug.apk
+      - name: Record APK provenance before upload
         run: |
           set -euo pipefail
-          apk=app/build/outputs/apk/debug/app-debug.apk
-          test -s "$apk"
-          unzip -tq "$apk"
-          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs "$apk"
-          for abi in arm64-v8a armeabi-v7a x86_64; do
-            unzip -Z1 "$apk" | grep -Fx "lib/$abi/libstockfish.so"
-          done
           printf '%s\n' "$GITHUB_SHA" > app/build/outputs/apk/debug/source-commit.txt
           (cd app/build/outputs/apk/debug && sha256sum app-debug.apk > app-debug.apk.sha256)
           cat app/build/outputs/apk/debug/app-debug.apk.sha256
@@ -146,3 +146,76 @@ jobs:
           (cd release-check && sha256sum -c "../$asset.sha256")
           echo "::notice::Verified direct APK: https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$asset"
           cat "$asset.sha256"
+
+  upgrade-diagnostics:
+    if: github.event_name == 'workflow_dispatch'
+    timeout-minutes: 25
+    needs: android
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/download-artifact@v4
+        with:
+          name: persona-engine-debug-apk
+          path: apk
+      - name: Download previous published release and compare signatures
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(cat apk/source-commit.txt)" = "$GITHUB_SHA"
+          (cd apk && sha256sum -c app-debug.apk.sha256)
+          gh release download persona-pr1-80cc27a9d386 --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir prior
+          mv prior/*.apk previous.apk
+          sha256sum previous.apk apk/app-debug.apk
+          for apk in previous.apk apk/app-debug.apk; do
+            echo "::group::Signing certificate of $apk"
+            "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "$apk" | grep -E 'SHA-256 digest|Verified using v[1-4]'
+            echo '::endgroup::'
+          done
+      - name: Enable KVM
+        run: if test -e /dev/kvm; then sudo chmod 666 /dev/kvm; fi
+      - name: Capture actual adb upgrade error and clean-install result
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          emulator-boot-timeout: 900
+          ram-size: 2048M
+          script: bash scripts/emulator-upgrade-diagnostics.sh
+
+  arm64-install-diagnostics:
+    if: github.event_name == 'workflow_dispatch' && inputs.arm64_emulator == true
+    timeout-minutes: 35
+    needs: android
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/download-artifact@v4
+        with:
+          name: persona-engine-debug-apk
+          path: apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: persona-engine-debug-test-apk
+          path: test-apk
+      - name: Attempt ARM64 install and native instrumentation (software emulator)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: arm64-v8a
+          target: google_apis
+          emulator-boot-timeout: 1200
+          ram-size: 2048M
+          script: bash scripts/emulator-smoke.sh
