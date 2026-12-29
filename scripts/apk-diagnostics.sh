@@ -10,7 +10,8 @@ case "$apk" in /*) ;; *) apk="$PWD/$apk" ;; esac
 printf 'APK bytes: %s\n' "$(stat -c %s "$apk")"
 sha256sum "$apk"
 unzip -tq "$apk"
-"$aapt" dump badging "$apk" | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:|application-label:)"
+"$aapt" dump badging "$apk" | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:|application-label:)" | tee /tmp/persona-badging.txt
+echo "::notice::APK metadata: $(tr '\n' ' ' < /tmp/persona-badging.txt | cut -c1-900)"
 "$apkanalyzer" manifest application-id "$apk"
 "$apkanalyzer" manifest min-sdk "$apk"
 "$apkanalyzer" manifest target-sdk "$apk"
@@ -22,7 +23,8 @@ for abi in arm64-v8a armeabi-v7a x86_64; do
   unzip -p "$apk" "lib/$abi/libstockfish.so" > "$out"
   test -s "$out"
   file "$out"
-  readelf -h "$out" | grep -E '(Class:|Type:|Machine:|Entry point address:)'
+  readelf -h "$out" | grep -E '(Class:|Type:|Machine:|Entry point address:)' | tee /tmp/persona-elf-header.txt
+  echo "::notice::$abi ELF $(tr '\n' ' ' < /tmp/persona-elf-header.txt | cut -c1-350)"
   readelf -l "$out" | grep -A1 INTERP || true
   readelf -d "$out" | grep NEEDED || true
 done

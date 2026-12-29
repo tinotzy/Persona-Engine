@@ -14,7 +14,8 @@ set -e
 cat /tmp/persona-update-result.log
 echo '::endgroup::'
 if (( code != 0 )); then
-  echo "::warning::In-place upgrade failed (code $code); exact PackageManager result above. Uninstall is diagnostic only, not proof of physical device root cause."
+  echo "::warning::adb install -r exit $code: $(tr '\n' ' ' < /tmp/persona-update-result.log | cut -c1-900)"
+  echo '::warning::Uninstall is diagnostic only, not proof of physical device root cause.'
   adb shell dumpsys package com.minichess.floating | grep -E 'versionCode|versionName|signatures|primaryCpuAbi' | head -20 || true
   adb logcat -d -t 400 | grep -E 'PackageManager|PackageInstaller|INSTALL_FAILED|signature' | tail -50 || true
   adb uninstall com.minichess.floating

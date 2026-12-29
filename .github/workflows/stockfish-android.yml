@@ -176,7 +176,8 @@ jobs:
           sha256sum previous.apk apk/app-debug.apk
           for apk in previous.apk apk/app-debug.apk; do
             echo "::group::Signing certificate of $apk"
-            "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "$apk" | grep -E 'SHA-256 digest|Verified using v[1-4]'
+            "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "$apk" | grep -E 'SHA-256 digest|Verified using v[1-4]' | tee /tmp/persona-cert.txt
+            echo "::notice::$apk $(tr '\n' ' ' < /tmp/persona-cert.txt | cut -c1-500)"
             echo '::endgroup::'
           done
       - name: Enable KVM
