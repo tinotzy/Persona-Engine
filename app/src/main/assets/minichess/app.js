@@ -4,6 +4,7 @@ import {PositionEditor, validatePosition} from './position-editor.mjs';
 import {candidateArrows} from './arrows.mjs';
 import {boardInsights} from './insights.mjs';
 import {recognizeOpening} from './opening.mjs';
+import {botDepth} from './bot-settings.mjs';
 (function () {
   'use strict';
 
@@ -356,7 +357,7 @@ import {recognizeOpening} from './opening.mjs';
     if (!review && action !== 'bot') updateEvalBar(null);
     arrowFen = action === 'hint' ? fen : null;
     statsEl.textContent = 'Stockfish: memulai analisis…';
-    const depth = action === 'bot' ? [0,7,10,13,16][Number(diffEl.value)] || 10 : settings.depth;
+    const depth = action === 'bot' ? botDepth(diffEl.value) : settings.depth;
     AndroidStockfish.analyze(id, requestedFen, depth, multiPv, settings.threads, settings.hash, settings.skill);
     return true;
   }

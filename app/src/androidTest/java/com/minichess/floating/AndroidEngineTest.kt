@@ -24,11 +24,15 @@ class AndroidEngineTest {
         val best = AtomicReference<String?>(null)
         val error = AtomicReference<String?>(null)
         val done = CountDownLatch(1)
-        val variations = ConcurrentHashMap.newKeySet<Int>()
+        val legal = ('a'..'h').flatMap { f -> listOf("${f}2${f}3", "${f}2${f}4") } +
+            listOf("b1a3", "b1c3", "g1f3", "g1h3")
+        val variations = ConcurrentHashMap<Int, String>()
         val engine = StockfishUciEngine(binary,
             onInfo = { id, info ->
-                if (id == 1 && info.optInt("depth") >= 1 && info.optString("pv").isNotBlank())
-                    variations.add(info.optInt("multipv"))
+                if (id == 1 && info.optInt("depth") >= 1) {
+                    val first = info.optString("pv").split(' ').firstOrNull()
+                    if (first in legal) variations[info.optInt("multipv")] = first!!
+                }
             },
             onBestMove = { _, move -> best.set(move); done.countDown() },
             onError = { message -> error.set(message); done.countDown() })
@@ -39,10 +43,9 @@ class AndroidEngineTest {
             assertNull("Engine/NNUE error: ${error.get()}", error.get())
             assertNotNull("No bestmove", best.get())
             val move = best.get()!!
-            val legal = ('a'..'h').flatMap { f -> listOf("${f}2${f}3", "${f}2${f}4") } +
-                listOf("b1a3", "b1c3", "g1f3", "g1h3")
             assertTrue("Illegal initial move: $move", move in legal)
-            assertTrue("MultiPV lines missing: $variations", 1 in variations && 2 in variations)
+            assertTrue("Missing two distinct legal MultiPV first moves: $variations",
+                variations[1] != null && variations[2] != null && variations[1] != variations[2])
             try {
                 engine.analyze(3, "invalid fen", 4, 1, 1, 16, 20)
                 fail("Malformed FEN was accepted")

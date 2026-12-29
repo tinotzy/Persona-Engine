@@ -45,10 +45,18 @@ jobs:
         run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
       - name: Compile Android instrumentation tests (no device)
         run: ./gradlew --no-daemon assembleDebugAndroidTest
+      - name: Record APK provenance
+        run: |
+          printf '%s\n' "$GITHUB_SHA" > app/build/outputs/apk/debug/source-commit.txt
+          (cd app/build/outputs/apk/debug && sha256sum app-debug.apk > app-debug.apk.sha256)
       - uses: actions/upload-artifact@v4
         with:
           name: persona-engine-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/debug/app-debug.apk.sha256
+            app/build/outputs/apk/debug/source-commit.txt
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: persona-engine-debug-test-apk

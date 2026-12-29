@@ -7,6 +7,11 @@ import {PositionEditor,validatePosition} from '../app/src/main/assets/minichess/
 import {arrowGeometry,candidateArrows} from '../app/src/main/assets/minichess/arrows.mjs';
 import {boardInsights} from '../app/src/main/assets/minichess/insights.mjs';
 import {recognizeOpening} from '../app/src/main/assets/minichess/opening.mjs';
+import {botDepth} from '../app/src/main/assets/minichess/bot-settings.mjs';
+test('all four bot presets select increasing search depths',()=>{
+  assert.deepEqual(['1','2','3','4'].map(botDepth),[7,10,13,16]);
+  assert.equal(botDepth('invalid'),10);
+});
 const START='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const play=(g,from,to)=>g.makeMove(g.getLegalMovesFrom(algebraicToSq(from)).find(m=>m.to===algebraicToSq(to)));
 test('undo, redo, jump and branch discard keep FEN/SAN',()=>{
