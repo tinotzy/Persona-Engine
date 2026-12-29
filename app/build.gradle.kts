@@ -14,7 +14,10 @@ android {
         versionCode = 1
         versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+        // Universal by default; opt-in ARM64-only diagnostic APK keeps the same app and NNUE.
+        val requestedAbi = providers.gradleProperty("personaAbi").orNull
+        require(requestedAbi == null || requestedAbi == "arm64-v8a") { "Unsupported personaAbi: $requestedAbi" }
+        ndk { abiFilters += if (requestedAbi == null) listOf("arm64-v8a", "armeabi-v7a", "x86_64") else listOf(requestedAbi) }
     }
 
     buildTypes {

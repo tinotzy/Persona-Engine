@@ -18,7 +18,7 @@ echo "::notice::APK metadata: $(tr '\n' ' ' < /tmp/persona-badging.txt | cut -c1
 "$apkanalyzer" manifest print "$apk" > /tmp/persona-merged-manifest.xml
 sed -n '1,55p' /tmp/persona-merged-manifest.xml
 "$apksigner" verify --verbose --print-certs "$apk"
-for abi in arm64-v8a armeabi-v7a x86_64; do
+for abi in ${PERSONA_EXPECTED_ABIS:-arm64-v8a armeabi-v7a x86_64}; do
   out="${RUNNER_TEMP:-/tmp}/persona-$abi-stockfish.so"
   unzip -p "$apk" "lib/$abi/libstockfish.so" > "$out"
   test -s "$out"

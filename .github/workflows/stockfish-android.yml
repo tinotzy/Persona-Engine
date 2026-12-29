@@ -7,6 +7,11 @@ on:
         type: boolean
         required: false
         default: false
+      publish_arm64_candidate:
+        description: 'Publish an experimental ARM64-only APK after clean-install native-bridge test'
+        type: boolean
+        required: false
+        default: false
       arm64_bridge:
         description: 'Probe ARM64 native bridge on API 35 x86_64 image (not a physical ARM device)'
         type: boolean
@@ -81,6 +86,22 @@ jobs:
         with:
           name: persona-engine-debug-test-apk
           path: app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+      - name: Build optional ARM64-only diagnostic APK
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_arm64_candidate == true
+        run: |
+          ./gradlew --no-daemon --rerun-tasks -PpersonaAbi=arm64-v8a assembleDebug
+          PERSONA_EXPECTED_ABIS=arm64-v8a bash scripts/apk-diagnostics.sh app/build/outputs/apk/debug/app-debug.apk
+          test "$(unzip -Z1 app/build/outputs/apk/debug/app-debug.apk | grep -c '^lib/.*/libstockfish.so$')" = 1
+          mkdir -p arm64-apk
+          cp app/build/outputs/apk/debug/app-debug.apk arm64-apk/app-debug.apk
+          printf '%s\n' "$GITHUB_SHA" > arm64-apk/source-commit.txt
+          (cd arm64-apk && sha256sum app-debug.apk > app-debug.apk.sha256)
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_arm64_candidate == true
+        with:
+          name: persona-engine-arm64-candidate
+          path: arm64-apk/
+          if-no-files-found: error
 
   emulator-smoke:
     if: github.event_name == 'workflow_dispatch'
@@ -259,3 +280,71 @@ jobs:
           emulator-boot-timeout: 900
           ram-size: 2048M
           script: bash scripts/emulator-smoke.sh
+
+  arm64-candidate-clean-install:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_arm64_candidate == true
+    timeout-minutes: 20
+    needs: android
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/download-artifact@v4
+        with:
+          name: persona-engine-arm64-candidate
+          path: apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: persona-engine-debug-test-apk
+          path: test-apk
+      - name: Enable KVM
+        run: if test -e /dev/kvm; then sudo chmod 666 /dev/kvm; fi
+      - name: Clean install ARM64-only APK via Android 35 translation
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PERSONA_FORCE_ABI: arm64-v8a
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-boot-timeout: 900
+          ram-size: 2048M
+          script: bash scripts/emulator-smoke.sh
+
+  publish-arm64-candidate:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_arm64_candidate == true && github.ref == 'refs/heads/arena/127a55a4-persona-engine'
+    needs: [android, arm64-candidate-clean-install]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: persona-engine-arm64-candidate
+          path: apk
+      - name: Verify and publish experimental ARM64-only APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(cat apk/source-commit.txt)" = "$GITHUB_SHA"
+          (cd apk && sha256sum -c app-debug.apk.sha256)
+          unzip -tq apk/app-debug.apk
+          short="${GITHUB_SHA:0:12}"
+          tag="persona-pr1-arm64-$short"
+          asset="persona-engine-pr1-arm64-$short.apk"
+          cp apk/app-debug.apk "$asset"
+          sha256sum "$asset" > "$asset.sha256"
+          gh release create "$tag" "$asset" "$asset.sha256" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Persona Engine PR #1 ARM64 diagnostic $short" \
+            --notes "EXPERIMENTAL ARM64-only debug APK from commit $GITHUB_SHA. Clean-installed and native Stockfish/overlay instrumented on Android 35 x86_64 with ARM64 translation in run $GITHUB_RUN_ID, NOT on physical ARM hardware. Not a confirmed fix for the user's phone."
+          mkdir release-check
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --dir release-check
+          cmp "$asset" "release-check/$asset"
+          (cd release-check && sha256sum -c "../$asset.sha256")
+          echo "::notice::Experimental direct ARM64 APK https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$asset"
+          cat "$asset.sha256"
