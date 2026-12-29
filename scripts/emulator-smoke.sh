@@ -21,17 +21,35 @@ diagnostics() {
 }
 trap diagnostics EXIT
 adb devices -l
+echo "::notice::Device API $(adb shell getprop ro.build.version.sdk | tr -d '\r'), ABI list $(adb shell getprop ro.product.cpu.abilist | tr -d '\r')"
+existing="$(adb shell pm path com.minichess.floating | tr -d '\r')"
+if [[ -n "$existing" ]]; then
+  echo "::error::Not a clean install: $existing"; exit 1
+fi
+echo '::notice::Confirmed com.minichess.floating absent before clean installation'
 step() {
   local label="$1"; shift
   echo "::notice::Persona emulator: $label"
   if ! "$@" > /tmp/persona-step.log 2>&1; then
-    echo "::error::${label} failed: $(tail -10 /tmp/persona-step.log | tr '\n' ' ')"
+    cat /tmp/persona-step.log
+    echo "::error::${label} failed: $(tr '\n' ' ' < /tmp/persona-step.log | cut -c1-1500)"
     exit 1
   fi
   tail -5 /tmp/persona-step.log
 }
-step 'App install' adb install apk/app-debug.apk
-step 'Test APK install' adb install test-apk/app-debug-androidTest.apk
+if [[ "${PERSONA_FORCE_ABI:-}" == arm64-v8a ]]; then
+  echo "::notice::Native bridge: $(adb shell getprop ro.dalvik.vm.native.bridge | tr -d '\r')"
+  adb shell getprop ro.product.cpu.abilist | grep -q 'arm64-v8a' || {
+    echo '::error::ARM64 is not supported by this system image; no ARM runtime test occurred'; exit 1;
+  }
+  step 'Force arm64 clean install' adb install -r --abi arm64-v8a apk/app-debug.apk
+  primary="$(adb shell dumpsys package com.minichess.floating | grep -m1 primaryCpuAbi || true)"
+  echo "::notice::Installed $primary"
+  [[ "$primary" == *arm64-v8a* ]] || { echo '::error::Installed APK did not select ARM64'; exit 1; }
+else
+  step 'Clean app install -r' adb install -r apk/app-debug.apk
+fi
+step 'Test APK install' adb install -r test-apk/app-debug-androidTest.apk
 step 'Overlay permission' adb shell appops set com.minichess.floating SYSTEM_ALERT_WINDOW allow
 adb shell am instrument -w -r com.minichess.floating.test/androidx.test.runner.AndroidJUnitRunner > /tmp/persona-instrument.log 2>&1 || true
 cat /tmp/persona-instrument.log
