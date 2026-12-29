@@ -22,7 +22,8 @@ diagnostics() {
 trap diagnostics EXIT
 adb devices -l
 echo "::notice::Device API $(adb shell getprop ro.build.version.sdk | tr -d '\r'), ABI list $(adb shell getprop ro.product.cpu.abilist | tr -d '\r')"
-existing="$(adb shell pm path com.minichess.floating | tr -d '\r')"
+# pm path returns a nonzero status for an absent package on some Android builds.
+existing="$(adb shell pm list packages --user 0 com.minichess.floating | tr -d '\r')"
 if [[ -n "$existing" ]]; then
   echo "::error::Not a clean install: $existing"; exit 1
 fi
